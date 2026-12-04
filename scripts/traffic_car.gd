@@ -7,6 +7,7 @@ const CRUISE_SPEED := 8.0
 
 var direction := Vector3.FORWARD
 var _stop_timer := 0.0
+var _blocked_time := 0.0
 var _half := 0.0
 
 
@@ -22,25 +23,7 @@ func _ready() -> void:
 	col.position = Vector3(0, 0.75, 0)
 	add_child(col)
 
-	var body := MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(2.0, 0.7, 4.2)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(randf_range(0.15, 0.9), randf_range(0.15, 0.85), randf_range(0.2, 0.9))
-	body_mesh.material = mat
-	body.mesh = body_mesh
-	body.position = Vector3(0, 0.65, 0)
-	add_child(body)
-
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.7, 0.55, 2.0)
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.1, 0.14, 0.2)
-	cabin_mesh.material = glass
-	cabin.mesh = cabin_mesh
-	cabin.position = Vector3(0, 1.25, 0.2)
-	add_child(cabin)
+	CarModels.attach(self)
 
 	rotation.y = atan2(-direction.x, -direction.z)
 
@@ -50,7 +33,14 @@ func _physics_process(delta: float) -> void:
 		_stop_timer -= delta
 		velocity = Vector3(0, -1.0, 0)
 		move_and_slide()
+		_blocked_time += delta
+		if _blocked_time > 6.0:
+			_blocked_time = 0.0
+			_stop_timer = 0.0
+			direction = -direction
+			rotation.y = atan2(-direction.x, -direction.z)
 		return
+	_blocked_time = 0.0
 
 	velocity = direction * CRUISE_SPEED
 	velocity.y = -1.0

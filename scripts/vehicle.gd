@@ -15,9 +15,9 @@ var driver: Player = null
 var is_police := false
 
 var _cam: Camera3D
+var _visual: Node3D
 var _engine_audio: AudioStreamPlayer3D
 var _bumper: Area3D
-var _body_mat: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -36,11 +36,6 @@ func _ready() -> void:
 
 
 func _build_body() -> void:
-	_body_mat = StandardMaterial3D.new()
-	_body_mat.albedo_color = Color(randf_range(0.2, 0.9), randf_range(0.2, 0.7), randf_range(0.25, 0.8))
-	_body_mat.metallic = 0.4
-	_body_mat.roughness = 0.35
-
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.0, 1.1, 4.2)
@@ -48,40 +43,13 @@ func _build_body() -> void:
 	col.position = Vector3(0, 0.75, 0)
 	add_child(col)
 
-	var chassis := MeshInstance3D.new()
-	var chassis_mesh := BoxMesh.new()
-	chassis_mesh.size = Vector3(2.0, 0.7, 4.2)
-	chassis_mesh.material = _body_mat
-	chassis.mesh = chassis_mesh
-	chassis.position = Vector3(0, 0.65, 0)
-	add_child(chassis)
+	_visual = CarModels.attach(self, is_police)
 
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.7, 0.55, 2.0)
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.1, 0.14, 0.2)
-	glass.metallic = 0.8
-	glass.roughness = 0.1
-	cabin_mesh.material = glass
-	cabin.mesh = cabin_mesh
-	cabin.position = Vector3(0, 1.25, 0.2)
-	add_child(cabin)
 
-	var wheel_mesh := CylinderMesh.new()
-	wheel_mesh.top_radius = 0.34
-	wheel_mesh.bottom_radius = 0.34
-	wheel_mesh.height = 0.25
-	var wheel_mat := StandardMaterial3D.new()
-	wheel_mat.albedo_color = Color(0.06, 0.06, 0.06)
-	wheel_mesh.material = wheel_mat
-	for wx in [-0.95, 0.95]:
-		for wz in [-1.4, 1.4]:
-			var wheel := MeshInstance3D.new()
-			wheel.mesh = wheel_mesh
-			wheel.rotation_degrees = Vector3(0, 0, 90)
-			wheel.position = Vector3(wx, 0.34, wz)
-			add_child(wheel)
+func visual_top() -> float:
+	if _visual == null:
+		return 1.5
+	return CarModels.top_y(_visual)
 
 
 func _build_camera() -> void:

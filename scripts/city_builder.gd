@@ -1,22 +1,25 @@
 class_name CityBuilder
 extends Node3D
-## Builds the city of Costa Verde: road grid, sidewalks, buildings with
-## collision, neon signs, street lamps and lane markings. Everything is
-## procedural so the whole world stays data-driven and cheap to iterate on.
+## Builds the city of Costa Verde: road grid, sidewalks, Kenney buildings and
+## trees with collision, street lamps and lane markings. Lots are procedural
+## so the whole world stays data-driven and cheap to iterate on.
 
 const BLOCK := 48.0
 const ROAD := 14.0
 const GRID := 9
 const CELL := BLOCK + ROAD
 
-const BUILDING_COLORS: Array[Color] = [
-	Color(0.72, 0.66, 0.60), Color(0.60, 0.64, 0.70), Color(0.78, 0.72, 0.64),
-	Color(0.55, 0.58, 0.62), Color(0.70, 0.62, 0.66), Color(0.64, 0.70, 0.66),
-	Color(0.45, 0.52, 0.60), Color(0.76, 0.68, 0.58),
+const PAVEMENT_SCENE := "res://assets/city/pavement.glb"
+const BUILDING_SCENES: Array = [
+	["res://assets/city/building-small-a.glb", 0.95, 1.0],
+	["res://assets/city/building-small-b.glb", 1.6265, 1.0],
+	["res://assets/city/building-small-c.glb", 1.75, 1.0],
+	["res://assets/city/building-small-d.glb", 1.0, 1.05],
+	["res://assets/city/building-garage.glb", 0.55, 1.0],
 ]
-const NEON_COLORS: Array[Color] = [
-	Color(1.0, 0.2, 0.6), Color(0.2, 1.0, 0.9), Color(1.0, 0.6, 0.1),
-	Color(0.5, 0.4, 1.0), Color(0.3, 1.0, 0.3),
+const TREE_SCENES: Array = [
+	["res://assets/city/grass-trees.glb", 0.635921, 1.0],
+	["res://assets/city/grass-trees-tall.glb", 0.759642, 1.071934],
 ]
 
 
@@ -37,9 +40,17 @@ static func block_center(i: int) -> float:
 
 
 var _block_bodies: Node3D
+var _pavement: PackedScene
+var _buildings: Array[PackedScene] = []
+var _trees: Array[PackedScene] = []
 
 
 func _ready() -> void:
+	_pavement = load(PAVEMENT_SCENE)
+	for e in BUILDING_SCENES:
+		_buildings.append(load(e[0]))
+	for e in TREE_SCENES:
+		_trees.append(load(e[0]))
 	_block_bodies = Node3D.new()
 	_block_bodies.name = "Colliders"
 	add_child(_block_bodies)
@@ -73,38 +84,22 @@ func _build_ground() -> void:
 
 
 func _build_blocks() -> void:
-	var building_t: Array[Transform3D] = []
-	var building_c: Array[Color] = []
-	var neon_t: Array[Transform3D] = []
-	var neon_c: Array[Color] = []
-
 	for bx in GRID:
 		for bz in GRID:
 			var cx := block_center(bx)
 			var cz := block_center(bz)
 			_add_sidewalk(cx, cz)
-			_add_block_buildings(cx, cz, building_t, building_c, neon_t, neon_c)
-
-	_make_multimesh(building_t, building_c, 0.0)
-	if neon_t.size() > 0:
-		_make_multimesh(neon_t, neon_c, 3.0)
+			_add_block_buildings(cx, cz)
 
 
 func _add_sidewalk(cx: float, cz: float) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(BLOCK, 0.04, BLOCK)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.42, 0.42, 0.44)
-	mat.roughness = 1.0
-	mesh.material = mat
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.position = Vector3(cx, 0.02, cz)
-	add_child(mi)
+	var slab: Node3D = _pavement.instantiate()
+	slab.scale = Vector3(BLOCK, 0.7, BLOCK)
+	slab.position = Vector3(cx, 0.0, cz)
+	add_child(slab)
 
 
-func _add_block_buildings(cx: float, cz: float, building_t: Array[Transform3D],
-		building_c: Array[Color], neon_t: Array[Transform3D], neon_c: Array[Color]) -> void:
+func _add_block_buildings(cx: float, cz: float) -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	var rng := RandomNumberGenerator.new()
@@ -112,21 +107,25 @@ func _add_block_buildings(cx: float, cz: float, building_t: Array[Transform3D],
 
 	for qx in 2:
 		for qz in 2:
+			var ox := -BLOCK * 0.25 + qx * BLOCK * 0.5
+			var oz := -BLOCK * 0.25 + qz * BLOCK * 0.5
 			if rng.randf() < 0.12:
+				_add_park(cx + ox, cz + oz, rng)
 				continue
+			var entry: Array = BUILDING_SCENES[rng.randi_range(0, BUILDING_SCENES.size() - 1)]
 			var w := rng.randf_range(13.0, 20.0)
 			var d := rng.randf_range(13.0, 20.0)
 			var h := rng.randf_range(7.0, 34.0)
 			if rng.randf() < 0.15:
 				h = rng.randf_range(34.0, 52.0)
-			var ox := -BLOCK * 0.25 + qx * BLOCK * 0.5 + rng.randf_range(-1.5, 1.5)
-			var oz := -BLOCK * 0.25 + qz * BLOCK * 0.5 + rng.randf_range(-1.5, 1.5)
-			var px := cx + ox
-			var pz := cz + oz
+			var px := cx + ox + rng.randf_range(-1.5, 1.5)
+			var pz := cz + oz + rng.randf_range(-1.5, 1.5)
 
-			var basis := Basis().scaled(Vector3(w, h, d))
-			building_t.append(Transform3D(basis, Vector3(px, h * 0.5, pz)))
-			building_c.append(BUILDING_COLORS[rng.randi_range(0, BUILDING_COLORS.size() - 1)])
+			var inst: Node3D = _buildings[BUILDING_SCENES.find(entry)].instantiate()
+			inst.position = Vector3(px, 0.0, pz)
+			inst.rotation.y = deg_to_rad(90.0 * rng.randi_range(0, 3))
+			inst.scale = Vector3(w, h / (entry[1] as float), d / (entry[2] as float))
+			add_child(inst)
 
 			var col := CollisionShape3D.new()
 			var box := BoxShape3D.new()
@@ -134,21 +133,18 @@ func _add_block_buildings(cx: float, cz: float, building_t: Array[Transform3D],
 			col.shape = box
 			col.position = Vector3(px, h * 0.5, pz)
 			body.add_child(col)
-
-			if rng.randf() < 0.55:
-				var sign_y := rng.randf_range(4.0, minf(h - 2.0, 14.0))
-				var side := rng.randi_range(0, 3)
-				var size: Vector3
-				var off: Vector3
-				if side < 2:
-					size = Vector3(minf(w * 0.6, 7.0), 1.4, 0.3)
-					off = Vector3(0, sign_y, (d * 0.5 + 0.3) if side == 0 else -(d * 0.5 + 0.3))
-				else:
-					size = Vector3(0.3, 1.4, minf(d * 0.6, 7.0))
-					off = Vector3((w * 0.5 + 0.3) if side == 2 else -(w * 0.5 + 0.3), sign_y, 0)
-				neon_t.append(Transform3D(Basis().scaled(size), Vector3(px, sign_y, pz) + off))
-				neon_c.append(NEON_COLORS[rng.randi_range(0, NEON_COLORS.size() - 1)])
 	_block_bodies.add_child(body)
+
+
+func _add_park(cx: float, cz: float, rng: RandomNumberGenerator) -> void:
+	for i in 2:
+		var entry: Array = TREE_SCENES[rng.randi_range(0, TREE_SCENES.size() - 1)]
+		var s := rng.randf_range(4.0, 7.0)
+		var inst: Node3D = _trees[TREE_SCENES.find(entry)].instantiate()
+		inst.position = Vector3(cx + rng.randf_range(-8.0, 8.0), 0.0, cz + rng.randf_range(-8.0, 8.0))
+		inst.rotation.y = deg_to_rad(90.0 * rng.randi_range(0, 3))
+		inst.scale = Vector3(s / (entry[2] as float), s / (entry[1] as float), s)
+		add_child(inst)
 
 
 func _make_multimesh(transforms: Array[Transform3D], colors: Array[Color],
@@ -257,22 +253,22 @@ func random_sidewalk_point() -> Vector3:
 			return Vector3(cx + edge, 0.1, cz + t)
 
 
-func random_road_point(min_coord: float, max_coord: float) -> Vector3:
+func random_road_point(min_coord: float, max_coord: float, lane_offset := 3.2) -> Vector3:
 	var along := randf_range(min_coord, max_coord)
 	var line := road_center(randi_range(0, GRID))
-	var lane := 3.2 * (1.0 if randf() < 0.5 else -1.0)
+	var lane := lane_offset * (1.0 if randf() < 0.5 else -1.0)
 	if randf() < 0.5:
 		return Vector3(line + lane, 0.2, along)
 	return Vector3(along, 0.2, line + lane)
 
 
-func road_point_far_from(target: Vector3, min_d: float, max_d: float) -> Vector3:
+func road_point_far_from(target: Vector3, min_d: float, max_d: float, lane_offset := 3.2) -> Vector3:
 	for _attempt in 24:
-		var p := random_road_point(world_min() + 10.0, -world_min() - 10.0)
+		var p := random_road_point(world_min() + 10.0, -world_min() - 10.0, lane_offset)
 		var d := p.distance_to(target)
 		if d >= min_d and d <= max_d:
 			return p
-	return random_road_point(world_min() + 10.0, -world_min() - 10.0)
+	return random_road_point(world_min() + 10.0, -world_min() - 10.0, lane_offset)
 
 
 func sidewalk_point_far_from(target: Vector3, min_d: float) -> Vector3:

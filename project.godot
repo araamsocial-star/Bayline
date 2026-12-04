@@ -1,5 +1,6 @@
 ; Engine configuration file.
-; Bayline - original open-world crime adventure (Godot 4.3+, mobile renderer)
+; Bayline - original open-world crime adventure (Godot 4.3+, Forward+ on
+; desktop with a mobile-renderer override for Android)
 
 config_version=5
 
@@ -29,6 +30,6 @@ pointing/emulate_touch_from_mouse=true
 
 [rendering]
 
-renderer/rendering_method="mobile"
+renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true

@@ -15,6 +15,8 @@ var city: CityBuilder = null
 var world: Node3D = null
 var _down_timer := 0.0
 var _model: Node3D
+var _anims: Dictionary = {}
+var _current_anim := ""
 var _retarget_time := 0.0
 
 
@@ -32,43 +34,23 @@ func _ready() -> void:
 
 	_model = Node3D.new()
 	add_child(_model)
-
-	var shirt := StandardMaterial3D.new()
-	shirt.albedo_color = Color(randf_range(0.2, 0.95), randf_range(0.2, 0.9), randf_range(0.2, 0.9))
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.85, 0.66, 0.52)
-
-	var torso := MeshInstance3D.new()
-	var torso_mesh := CapsuleMesh.new()
-	torso_mesh.radius = 0.24
-	torso_mesh.height = 0.95
-	torso_mesh.material = shirt
-	torso.mesh = torso_mesh
-	torso.position = Vector3(0, 1.0, 0)
-	_model.add_child(torso)
-
-	var head := MeshInstance3D.new()
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.16
-	head_mesh.height = 0.32
-	head_mesh.material = skin
-	head.mesh = head_mesh
-	head.position = Vector3(0, 1.7, 0)
-	_model.add_child(head)
-
-	var legs := MeshInstance3D.new()
-	var legs_mesh := CapsuleMesh.new()
-	legs_mesh.radius = 0.18
-	legs_mesh.height = 0.8
-	var pants := StandardMaterial3D.new()
-	pants.albedo_color = Color(0.25, 0.25, 0.3)
-	legs_mesh.material = pants
-	legs.mesh = legs_mesh
-	legs.position = Vector3(0, 0.4, 0)
-	_model.add_child(legs)
+	var char_node := CharacterModels.create(CharacterModels.random_path(), randf_range(1.62, 1.82))
+	_model.add_child(char_node)
+	_anims = CharacterModels.find_anims(char_node)
+	_play_anim("walk")
 
 	if city != null:
 		target = city.random_sidewalk_point()
+
+
+func _play_anim(key: String) -> void:
+	if _anims.is_empty():
+		return
+	var anim_name: String = _anims.get(key, "")
+	if anim_name == "" or anim_name == _current_anim:
+		return
+	(_anims.player as AnimationPlayer).play(anim_name)
+	_current_anim = anim_name
 
 
 func _physics_process(delta: float) -> void:
@@ -92,6 +74,12 @@ func _physics_process(delta: float) -> void:
 	if velocity.length() > 0.4:
 		var heading := atan2(-velocity.x, -velocity.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, heading, 8.0 * delta)
+		if state == State.FLEE:
+			_play_anim("run")
+		else:
+			_play_anim("walk")
+	elif state != State.DOWN:
+		_play_anim("idle")
 
 
 func _wander(delta: float) -> void:
@@ -172,8 +160,10 @@ func _knock_down(duration: float, cash_chance: float) -> void:
 	state = State.DOWN
 	_down_timer = duration
 	_model.rotation.x = deg_to_rad(-80.0)
-	_model.position.y = -0.55
+	_model.position.y = -0.2
 	velocity = Vector3.ZERO
+	if not _anims.is_empty():
+		(_anims.player as AnimationPlayer).pause()
 	if randf() < cash_chance and world != null and world.has_method("spawn_cash"):
 		var amount := int(randf_range(15.0, 60.0))
 		world.call("spawn_cash", global_position + Vector3(0, 0.5, 0), amount)
@@ -184,3 +174,5 @@ func _get_up() -> void:
 	_model.rotation.x = 0.0
 	_model.position.y = 0.0
 	_retarget_time = 0.0
+	_current_anim = ""
+	_play_anim("walk")

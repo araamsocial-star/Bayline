@@ -14,7 +14,6 @@ var _flash_time := 0.0
 func _ready() -> void:
 	is_police = true
 	super._ready()
-	_body_mat.albedo_color = Color(0.9, 0.92, 0.95)
 	_build_light_bar()
 
 	_siren = AudioStreamPlayer3D.new()
@@ -27,6 +26,7 @@ func _ready() -> void:
 
 
 func _build_light_bar() -> void:
+	var top := visual_top()
 	var bar := StandardMaterial3D.new()
 	bar.albedo_color = Color(0.1, 0.1, 0.12)
 	var base := MeshInstance3D.new()
@@ -34,11 +34,11 @@ func _build_light_bar() -> void:
 	base_mesh.size = Vector3(1.2, 0.12, 0.4)
 	base_mesh.material = bar
 	base.mesh = base_mesh
-	base.position = Vector3(0, 1.6, 0.2)
+	base.position = Vector3(0, top + 0.06, 0.2)
 	add_child(base)
 
-	_light_red = _make_lamp(Color(1.0, 0.1, 0.1), Vector3(-0.35, 1.72, 0.2))
-	_light_blue = _make_lamp(Color(0.15, 0.3, 1.0), Vector3(0.35, 1.72, 0.2))
+	_light_red = _make_lamp(Color(1.0, 0.1, 0.1), Vector3(-0.35, top + 0.18, 0.2))
+	_light_blue = _make_lamp(Color(0.15, 0.3, 1.0), Vector3(0.35, top + 0.18, 0.2))
 
 
 func _make_lamp(color: Color, pos: Vector3) -> MeshInstance3D:

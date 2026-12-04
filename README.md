@@ -61,8 +61,13 @@ scripts/
   hud.gd               HUD, minimap, toasts, busted overlay, pause, touch controls
   main_menu.gd         title screen
 assets/audio/          procedurally generated WAVs
+assets/city/           Kenney CC0 buildings, pavement, trees (see ASSETS.md)
+assets/models/         Quaternius CC0 cars + animated characters (see ASSETS.md)
 docs/                  GDD, monetization, export guides
 ```
+
+All 3D models are CC0 public-domain packs; sources and licenses are listed in
+[ASSETS.md](ASSETS.md).
 
 ## Testing
 
@@ -75,6 +80,10 @@ godot --headless --path . res://tests/smoke_test.tscn
 ```
 
 Exit code 0 = all checks passed. Also validated with `gdparse` (gdtoolkit) for syntax CI.
+
+A second headless check, `res://tests/model_check.tscn`, verifies the CC0 model
+integration specifically (skinned animated player, real car models on every
+vehicle, building meshes loaded, pedestrian height normalization):
 
 ## Design & business docs
 

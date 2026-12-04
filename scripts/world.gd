@@ -48,6 +48,9 @@ func _build_environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
 	sun.light_energy = 1.1
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 140.0
+	sun.directional_shadow_fade_start = 0.9
 	add_child(sun)
 
 	var we := WorldEnvironment.new()
@@ -63,8 +66,14 @@ func _build_environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 6.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
+	env.glow_bloom = 0.05
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.74, 0.78, 0.82)
+	env.fog_density = 0.0035
+	env.fog_sky_affect = 0.2
 	we.environment = env
 	add_child(we)
 
@@ -86,10 +95,12 @@ func _spawn_actors() -> void:
 		var v := Vehicle.new()
 		v.name = "Car%d" % i
 		add_child(v)
-		v.global_position = city.road_point_far_from(spawn_point, 20.0, 200.0)
+		v.global_position = city.road_point_far_from(spawn_point, 20.0, 200.0, 5.5)
 		vehicles.append(v)
 
 	var used_lanes: Array[Vector3] = []
+	for v in vehicles:
+		used_lanes.append(v.global_position)
 	for i in 12:
 		var t := TrafficCar.new()
 		t.name = "Traffic%d" % i
@@ -99,14 +110,14 @@ func _spawn_actors() -> void:
 			var along := randf_range(CityBuilder.world_min() + 10.0, -CityBuilder.world_min() - 10.0)
 			var line := CityBuilder.road_center(randi_range(0, CityBuilder.GRID))
 			var axis := randi() % 2
-			var lane := 3.2 * (1.0 if randf() < 0.5 else -1.0)
+			var lane := 3.2
 			var dir := 1.0 if randf() < 0.5 else -1.0
 			if axis == 0:
 				t.direction = Vector3(0, 0, -dir)
-				pos = Vector3(line + lane, 0.2, along)
+				pos = Vector3(line + lane * dir, 0.2, along)
 			else:
 				t.direction = Vector3(-dir, 0, 0)
-				pos = Vector3(along, 0.2, line + lane)
+				pos = Vector3(along, 0.2, line - lane * dir)
 			var clear := true
 			for u in used_lanes:
 				if u.distance_to(pos) < 14.0:
@@ -181,8 +192,20 @@ func on_npc_run_over(impact_speed: float) -> void:
 
 func apply_quality() -> void:
 	var q := Game.graphics_quality
+	var mobile := Game.is_mobile()
+
 	sun.shadow_enabled = q != "low"
-	env.glow_enabled = q == "high"
+	env.glow_enabled = q != "low"
+	env.ssao_enabled = q == "high" and not mobile
+	env.fog_enabled = q != "low"
+
+	var msaa := Viewport.MSAA_DISABLED
+	if q == "medium":
+		msaa = Viewport.MSAA_2X
+	elif q == "high":
+		msaa = Viewport.MSAA_2X if mobile else Viewport.MSAA_4X
+	get_viewport().msaa_3d = msaa
+
 	var scale := 1.0
 	if q == "low":
 		scale = 0.7

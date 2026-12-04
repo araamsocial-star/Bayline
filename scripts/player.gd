@@ -16,12 +16,13 @@ var in_vehicle: Vehicle = null
 var cam_yaw := 0.0
 var cam_pitch := -14.0
 var punch_cooldown := 0.0
-var _anim_time := 0.0
 
 var _pivot: Node3D
 var _camera: Camera3D
 var _model: Node3D
-var _arm: MeshInstance3D
+var _anims: Dictionary = {}
+var _current_anim := ""
+var _punch_anim_time := 0.0
 var _punch_audio: AudioStreamPlayer
 
 
@@ -39,7 +40,10 @@ func _ready() -> void:
 
 	_model = Node3D.new()
 	add_child(_model)
-	_build_body()
+	var char_node := CharacterModels.create(CharacterModels.random_path())
+	_model.add_child(char_node)
+	_anims = CharacterModels.find_anims(char_node)
+	_play_anim("idle")
 
 	_pivot = Node3D.new()
 	_pivot.position = Vector3(0, 1.55, 0)
@@ -57,49 +61,14 @@ func _ready() -> void:
 	add_child(_punch_audio)
 
 
-func _build_body() -> void:
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.87, 0.68, 0.55)
-	var shirt := StandardMaterial3D.new()
-	shirt.albedo_color = Color(0.16, 0.45, 0.55)
-	var pants := StandardMaterial3D.new()
-	pants.albedo_color = Color(0.2, 0.2, 0.25)
-
-	var torso := MeshInstance3D.new()
-	var torso_mesh := CapsuleMesh.new()
-	torso_mesh.radius = 0.26
-	torso_mesh.height = 1.0
-	torso_mesh.material = shirt
-	torso.mesh = torso_mesh
-	torso.position = Vector3(0, 1.05, 0)
-	_model.add_child(torso)
-
-	var head := MeshInstance3D.new()
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.17
-	head_mesh.height = 0.34
-	head_mesh.material = skin
-	head.mesh = head_mesh
-	head.position = Vector3(0, 1.78, 0)
-	_model.add_child(head)
-
-	var legs := MeshInstance3D.new()
-	var legs_mesh := CapsuleMesh.new()
-	legs_mesh.radius = 0.2
-	legs_mesh.height = 0.85
-	legs_mesh.material = pants
-	legs.mesh = legs_mesh
-	legs.position = Vector3(0, 0.42, 0)
-	_model.add_child(legs)
-
-	_arm = MeshInstance3D.new()
-	var arm_mesh := CapsuleMesh.new()
-	arm_mesh.radius = 0.09
-	arm_mesh.height = 0.75
-	arm_mesh.material = shirt
-	_arm.mesh = arm_mesh
-	_arm.position = Vector3(0.34, 1.15, 0)
-	_model.add_child(_arm)
+func _play_anim(key: String) -> void:
+	if _anims.is_empty():
+		return
+	var anim_name: String = _anims.get(key, "")
+	if anim_name == "" or anim_name == _current_anim:
+		return
+	(_anims.player as AnimationPlayer).play(anim_name)
+	_current_anim = anim_name
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -170,14 +139,15 @@ func _physics_process(delta: float) -> void:
 	if velocity.length() > 0.6:
 		var heading := atan2(-velocity.x, -velocity.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, heading, 10.0 * delta)
-		_anim_time += delta * velocity.length() * 1.6
-		_model.position.y = absf(sin(_anim_time)) * 0.06
-		if _arm != null:
-			_arm.rotation.x = sin(_anim_time) * 0.7
+		if _punch_anim_time <= 0.0:
+			if sprinting and _anims.has("run"):
+				_play_anim("run")
+			else:
+				_play_anim("walk")
 	else:
-		_model.position.y = 0.0
-		if _arm != null:
-			_arm.rotation.x = 0.0
+		if _punch_anim_time <= 0.0:
+			_play_anim("idle")
+	_punch_anim_time = maxf(0.0, _punch_anim_time - delta)
 
 	if _wants_punch() and punch_cooldown <= 0.0:
 		_do_punch()
@@ -205,10 +175,12 @@ func _update_camera(delta: float, following_vehicle: bool) -> void:
 
 func _do_punch() -> void:
 	punch_cooldown = PUNCH_COOLDOWN
-	if _arm != null:
-		var tw := create_tween()
-		tw.tween_property(_arm, "rotation:x", -2.2, 0.09)
-		tw.tween_property(_arm, "rotation:x", 0.0, 0.22)
+	if _anims.has("punch"):
+		var ap := _anims.player as AnimationPlayer
+		ap.stop()
+		ap.play(_anims.punch)
+		_current_anim = _anims.punch
+		_punch_anim_time = 0.4
 	if _punch_audio != null:
 		_punch_audio.play()
 

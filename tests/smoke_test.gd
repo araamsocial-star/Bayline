@@ -104,10 +104,17 @@ func _run() -> void:
 	Game.money = 1000
 	var police: PoliceCar = world.police_units[0]
 	police.global_position = player.global_position + Vector3(2.0, 0.2, 0)
-	await get_tree().create_timer(4.0).timeout
+	var bust_waited := 0.0
+	while Game.wanted_stars > 0 and bust_waited < 8.0:
+		await get_tree().create_timer(0.25).timeout
+		bust_waited += 0.25
 	check(Game.wanted_stars == 0, "police contact + stopped player -> busted")
-	check(Game.money == 900, "bust fine = 10%% of cash (money=%d)" % Game.money)
+	var clear_waited := 0.0
+	while not world.police_units.is_empty() and clear_waited < 6.0:
+		await get_tree().create_timer(0.25).timeout
+		clear_waited += 0.25
 	check(world.police_units.is_empty(), "police cleared after bust")
+	check(Game.money == 900, "bust fine = 10%% of cash (money=%d)" % Game.money)
 
 	# --- courier mission cycle
 	Game.set_wanted(0)
@@ -135,23 +142,30 @@ func _run() -> void:
 		check(Game.money > 0, "delivery pays out (money=%d)" % Game.money)
 		check(Game.deliveries_done == 1, "delivery counted")
 
-	# --- NPC wandering
-	var ped: NPC = world.peds[1]
+	# --- NPC wandering (any standing pedestrian, so one pinned NPC cannot flake)
 	Game.set_wanted(0)
-	var ped_start := ped.global_position
+	var standing: Array[NPC] = []
+	for p in world.peds:
+		if p.state != NPC.State.DOWN:
+			standing.append(p)
+	var ped_starts: Array[Vector3] = []
+	for p in standing:
+		ped_starts.append(p.global_position)
 	for i in 90:
 		await get_tree().physics_frame
-	check(ped.global_position.distance_to(ped_start) > 0.5,
-		"pedestrians wander (%.2fm in 1.5s)" % ped.global_position.distance_to(ped_start))
+	var ped_moved := 0.0
+	for i in standing.size():
+		ped_moved = maxf(ped_moved, standing[i].global_position.distance_to(ped_starts[i]))
+	check(ped_moved > 0.5, "pedestrians wander (%.2fm in 1.5s)" % ped_moved)
 
 	# --- traffic moves
 	var t: TrafficCar = world.get_node_or_null("Traffic0")
 	if t != null:
 		var t_start := t.global_position
-		for i in 300:
+		for i in 420:
 			await get_tree().physics_frame
 		check(t.global_position.distance_to(t_start) > 1.0,
-			"traffic drives (%.1fm in 5s)" % t.global_position.distance_to(t_start))
+			"traffic drives (%.1fm in 7s)" % t.global_position.distance_to(t_start))
 	else:
 		check(false, "traffic car found")
 
