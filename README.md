@@ -20,6 +20,7 @@ Drive, hustle and outsmart the heat across Costa Verde — a neon-soaked port ci
 - **Day/night cycle**, SSAO + SSR + volumetric fog on desktop-high, quality settings (Low/Medium/High, dynamic resolution)
 - **Mobile-ready** — touch joystick + RUN/CAR/HIT buttons, mobile renderer, dynamic resolution
 - **Save system** — autosave every 30s, Continue from main menu, persistent economy, garage and mission progress
+- **Cheat code** — type `admin` on the main menu (or tap the MISSIONS header 5 times on touch) to unlock all missions
 - **Procedural audio** — engine, siren, punch, cash, menu/ambient music (all generated, royalty-free)
 
 ## Run it

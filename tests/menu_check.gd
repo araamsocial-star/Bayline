@@ -44,5 +44,36 @@ func _ready() -> void:
 	check(Game.selected_car == "taxi", "select car works")
 	Game.money = money_before
 
+	var missions_box: Container = menu.find_children("*", "VBoxContainer", true, false)[1]
+
+	# --- admin cheat: typing a-d-m-i-n unlocks every level
+	Game.levels_completed = 0
+	menu.call("_fill_missions_panel")
+	var locked_found := false
+	for c in missions_box.get_children():
+		if c is Button and (c as Button).disabled:
+			locked_found = true
+	check(locked_found, "some missions locked before cheat")
+	for k in [KEY_A, KEY_D, KEY_M, KEY_I, KEY_N]:
+		var ev := InputEventKey.new()
+		ev.keycode = k
+		ev.pressed = true
+		menu.call("_input", ev)
+	check(Game.levels_completed == LevelManager.LEVELS.size(), "typed 'admin' unlocks all levels (got %d)" % Game.levels_completed)
+	var none_locked := true
+	for c in missions_box.get_children():
+		if c is Button and not (c as Button).text.begins_with("Back") and (c as Button).disabled:
+			none_locked = false
+	check(none_locked, "missions panel refreshed: no locked buttons")
+
+	# --- partial typing must not trigger
+	Game.levels_completed = 2
+	for k in [KEY_A, KEY_D, KEY_M]:
+		var ev2 := InputEventKey.new()
+		ev2.keycode = k
+		ev2.pressed = true
+		menu.call("_input", ev2)
+	check(Game.levels_completed == 2, "partial code does not unlock")
+
 	print("RESULT: %s" % ("OK" if _fails == 0 else "%d FAILURES" % _fails))
 	get_tree().quit(1 if _fails > 0 else 0)

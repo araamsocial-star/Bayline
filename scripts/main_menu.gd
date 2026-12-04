@@ -11,6 +11,8 @@ var _main_panel: VBoxContainer
 var _missions_panel: VBoxContainer
 var _garage_panel: VBoxContainer
 var _panels: Array[Control] = []
+var _code_buffer := ""
+var _header_taps := 0
 
 
 func _ready() -> void:
@@ -67,6 +69,7 @@ func _ready() -> void:
 	add_child(_main_panel)
 	_missions_panel = _build_missions_panel()
 	add_child(_missions_panel)
+	_fill_missions_panel()
 	_garage_panel = _build_garage_panel()
 	add_child(_garage_panel)
 	_panels = [_main_panel, _missions_panel, _garage_panel]
@@ -209,13 +212,22 @@ func _build_missions_panel() -> VBoxContainer:
 	box.position = Vector2(-190.0, -240.0)
 	box.custom_minimum_size = Vector2(380.0, 0.0)
 	box.add_theme_constant_override("separation", 10)
+	return box
+
+
+func _fill_missions_panel() -> void:
+	for c in _missions_panel.get_children():
+		_missions_panel.remove_child(c)
+		c.queue_free()
 
 	var header := Label.new()
 	header.text = "MISSIONS - %d / %d complete" % [Game.levels_completed, LevelManager.LEVELS.size()]
 	header.add_theme_font_size_override("font_size", 22)
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(header)
-	box.add_child(_spacer(8))
+	header.mouse_filter = Control.MOUSE_FILTER_STOP
+	header.gui_input.connect(_on_missions_header_input)
+	_missions_panel.add_child(header)
+	_missions_panel.add_child(_spacer(8))
 
 	for i in LevelManager.LEVELS.size():
 		var def: Dictionary = LevelManager.LEVELS[i]
@@ -227,7 +239,7 @@ func _build_missions_panel() -> VBoxContainer:
 		btn.disabled = not unlocked
 		var idx := i
 		btn.pressed.connect(func() -> void: _start_world(idx + 1))
-		box.add_child(btn)
+		_missions_panel.add_child(btn)
 
 	var info := Label.new()
 	info.text = "Complete a mission to unlock the next. Rewards stack with free roam."
@@ -236,13 +248,62 @@ func _build_missions_panel() -> VBoxContainer:
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.custom_minimum_size = Vector2(360.0, 0.0)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(info)
+	_missions_panel.add_child(info)
 
 	var back := Button.new()
 	back.text = "Back"
 	back.pressed.connect(func() -> void: _switch(_main_panel))
-	box.add_child(back)
-	return box
+	_missions_panel.add_child(back)
+	_wire_button_sounds()
+
+
+func _on_missions_header_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_header_taps += 1
+		if _header_taps >= 5:
+			_header_taps = 0
+			_unlock_all()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var idx := int(event.keycode) - int(KEY_A)
+		if idx >= 0 and idx < 26:
+			_code_buffer += char(97 + idx)
+			if _code_buffer.length() > 16:
+				_code_buffer = _code_buffer.substr(_code_buffer.length() - 16)
+			if _code_buffer.ends_with("admin"):
+				_code_buffer = ""
+				_unlock_all()
+
+
+func _unlock_all() -> void:
+	Game.levels_completed = LevelManager.LEVELS.size()
+	if Game.has_pending_spawn:
+		Game.save_game(Game.pending_spawn)
+	_fill_missions_panel()
+	_play_click()
+	_flash_code_message()
+
+
+func _flash_code_message() -> void:
+	var l := Label.new()
+	l.text = "ALL MISSIONS UNLOCKED"
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("outline_size", 6)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	l.position = Vector2(-200.0, 150.0)
+	l.custom_minimum_size = Vector2(400.0, 0.0)
+	l.modulate.a = 0.0
+	add_child(l)
+	var tw := create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.2)
+	tw.tween_interval(1.6)
+	tw.tween_property(l, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(l.queue_free)
 
 
 func _build_garage_panel() -> VBoxContainer:
