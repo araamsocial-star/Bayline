@@ -207,8 +207,8 @@ func _build_lamps() -> void:
 			var z := road_center(j)
 			pole_t.append(Transform3D(Basis().scaled(Vector3(0.18, 5.0, 0.18)), Vector3(x + 5.5, 2.5, z + 5.5)))
 			bulb_t.append(Transform3D(Basis().scaled(Vector3(0.5, 0.4, 0.5)), Vector3(x + 5.5, 5.2, z + 5.5)))
-	_make_colored_multimesh(pole_t, Vector3.ONE, Color(0.2, 0.2, 0.22), 0.0)
-	_make_colored_multimesh(bulb_t, Vector3.ONE, Color(1.0, 0.9, 0.6), 2.5)
+	_make_colored_multimesh(pole_t, Color.WHITE, Color(0.2, 0.2, 0.22), 0.0)
+	_make_colored_multimesh(bulb_t, Color.WHITE, Color(1.0, 0.9, 0.6), 2.5)
 
 
 func _make_colored_multimesh(transforms: Array[Transform3D], tint: Color,
