@@ -87,9 +87,11 @@ godot --headless --path . res://tests/smoke_test.tscn
 
 Exit code 0 = all checks passed. Also validated with `gdparse` (gdtoolkit) for syntax CI.
 
-A second headless check, `res://tests/model_check.tscn`, verifies the CC0 model
-integration specifically (skinned animated player, real car models on every
-vehicle, building meshes loaded, pedestrian height normalization):
+Two more headless checks: `res://tests/model_check.tscn` (CC0 model
+integration: skinned animated player, real car models on every vehicle,
+building meshes loaded, pedestrian height normalization) and
+`res://tests/menu_check.tscn` (menu panels + buttons present, garage
+buy/select logic):
 
 ## Design & business docs
 

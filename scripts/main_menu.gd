@@ -45,8 +45,11 @@ func _ready() -> void:
 	add_child(title)
 
 	_main_panel = _build_main_panel()
+	add_child(_main_panel)
 	_missions_panel = _build_missions_panel()
+	add_child(_missions_panel)
 	_garage_panel = _build_garage_panel()
+	add_child(_garage_panel)
 	_panels = [_main_panel, _missions_panel, _garage_panel]
 	_switch(_main_panel)
 
@@ -70,11 +73,11 @@ func _ready() -> void:
 func _build_main_panel() -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.position = Vector2(-170.0, -110.0)
+	box.position = Vector2(-170.0, -140.0)
 	box.custom_minimum_size = Vector2(340.0, 0.0)
 	box.add_theme_constant_override("separation", 14)
 
-	box.add_child(_spacer(70))
+	box.add_child(_spacer(40))
 
 	var free_roam := Button.new()
 	free_roam.text = "Free Roam"
@@ -119,7 +122,7 @@ func _build_main_panel() -> VBoxContainer:
 func _build_missions_panel() -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.position = Vector2(-190.0, -170.0)
+	box.position = Vector2(-190.0, -240.0)
 	box.custom_minimum_size = Vector2(380.0, 0.0)
 	box.add_theme_constant_override("separation", 10)
 
@@ -147,6 +150,7 @@ func _build_missions_panel() -> VBoxContainer:
 	info.add_theme_font_size_override("font_size", 12)
 	info.add_theme_color_override("font_color", Color(1, 1, 1, 0.5))
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size = Vector2(360.0, 0.0)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(info)
 
@@ -160,7 +164,7 @@ func _build_missions_panel() -> VBoxContainer:
 func _build_garage_panel() -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.position = Vector2(-190.0, -190.0)
+	box.position = Vector2(-190.0, -250.0)
 	box.custom_minimum_size = Vector2(380.0, 0.0)
 	box.add_theme_constant_override("separation", 8)
 	return box
