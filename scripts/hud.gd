@@ -10,7 +10,9 @@ var world: Node3D = null
 
 var _root: Control
 var _money_label: Label
+var _money_shown: float = 0.0
 var _stars_label: Label
+var _streak_label: Label
 var _hint_label: Label
 var _toast_label: Label
 var _toast_timer := 0.0
@@ -45,6 +47,8 @@ func _ready() -> void:
 	_build_pause_panel()
 	if Game.is_mobile():
 		_build_touch_controls()
+	_money_shown = float(Game.money)
+	Game.money_changed.connect(_on_money_changed)
 
 
 func _make_label(size: int, color := Color.WHITE) -> Label:
@@ -73,6 +77,18 @@ func _build_status() -> void:
 	_stars_label = _make_label(26, Color(1.0, 0.85, 0.2))
 	_stars_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	box.add_child(_stars_label)
+
+	_streak_label = _make_label(16, Color(1.0, 0.6, 0.2))
+	_streak_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_streak_label.visible = false
+	box.add_child(_streak_label)
+
+
+func _on_money_changed(_amount: int) -> void:
+	_money_label.pivot_offset = _money_label.size * 0.5
+	var tw := create_tween()
+	_money_label.scale = Vector2.ONE * 1.25
+	tw.tween_property(_money_label, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _build_hints() -> void:
@@ -318,6 +334,21 @@ func show_toast(text: String) -> void:
 	_toast_timer = 2.6
 
 
+func popup(text: String, color: Color) -> void:
+	var l := _make_label(24, color)
+	l.text = text
+	l.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	l.position = Vector2(-280.0, 64.0)
+	l.custom_minimum_size = Vector2(264.0, 0.0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_root.add_child(l)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(l, "position:y", 24.0, 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(l.queue_free)
+
+
 func show_bust_warning(progress: float) -> void:
 	_bust_fill.color.a = clampf(progress, 0.0, 1.0) * 0.35
 
@@ -335,10 +366,22 @@ func show_busted(fine: int) -> void:
 
 
 func _process(delta: float) -> void:
-	_money_label.text = "$ %d" % Game.money
+	if absf(_money_shown - float(Game.money)) < 1.0:
+		_money_shown = float(Game.money)
+	else:
+		_money_shown = lerpf(_money_shown, float(Game.money), minf(8.0 * delta, 1.0))
+	_money_label.text = "$ %d" % int(round(_money_shown))
 	var filled := STAR_FILLED.repeat(Game.wanted_stars)
 	var empty := STAR_EMPTY.repeat(maxi(0, 5 - Game.wanted_stars))
 	_stars_label.text = filled + empty
+
+	if Game.delivery_streak >= 2:
+		var mult := Game.streak_multiplier(Game.delivery_streak)
+		_streak_label.text = "STREAK x%d  +%d%%" % [Game.delivery_streak, int((mult - 1.0) * 100.0)]
+		_streak_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.2) if Game.delivery_streak < 5 else Color(1.0, 0.35, 0.2))
+		_streak_label.visible = true
+	else:
+		_streak_label.visible = false
 
 	if _toast_timer > 0.0:
 		_toast_timer -= delta

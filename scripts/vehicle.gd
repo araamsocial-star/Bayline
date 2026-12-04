@@ -20,6 +20,7 @@ var _cam: Camera3D
 var _visual: Node3D
 var _engine_audio: AudioStreamPlayer3D
 var _bumper: Area3D
+var _crash_shake_cd := 0.0
 
 
 func _ready() -> void:
@@ -85,6 +86,8 @@ func _physics_process(delta: float) -> void:
 	_drive(delta, throttle, steer)
 	_check_bumper()
 	_update_engine_audio()
+	_update_fov(delta)
+	_crash_shake_cd = maxf(0.0, _crash_shake_cd - delta)
 
 
 func _read_throttle() -> float:
@@ -136,6 +139,9 @@ func _drive(delta: float, throttle: float, steer: float) -> void:
 		var other := col.get_collider()
 		if other != null and not (other is Player):
 			speed *= 0.35
+			if _crash_shake_cd <= 0.0:
+				_crash_shake_cd = 0.6
+				camera_shake(0.5)
 
 
 func _check_bumper() -> void:
@@ -155,6 +161,13 @@ func _update_engine_audio() -> void:
 		_engine_audio.pitch_scale = 0.7 + absf(speed) / MAX_SPEED * 0.9
 	elif _engine_audio.playing:
 		_engine_audio.stop()
+
+
+func _update_fov(delta: float) -> void:
+	if _cam == null or driver == null or not _cam.current:
+		return
+	var target := 75.0 + 13.0 * absf(speed) / (MAX_SPEED * perf_speed)
+	_cam.fov = lerpf(_cam.fov, target, minf(3.0 * delta, 1.0))
 
 
 func set_driver(p: Player) -> void:

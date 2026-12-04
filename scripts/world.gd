@@ -11,6 +11,7 @@ var city: CityBuilder = null
 var hud: CanvasLayer = null
 
 var vehicles: Array[Vehicle] = []
+var traffic: Array[TrafficCar] = []
 var police_units: Array[PoliceCar] = []
 var peds: Array[NPC] = []
 
@@ -32,6 +33,8 @@ var _courier_cooldown := 6.0
 var level_active := false
 var level_manager: LevelManager = null
 
+var _close_call_cooldown := 0.0
+
 var _music: AudioStreamPlayer
 
 
@@ -45,6 +48,9 @@ func _ready() -> void:
 	_build_hud()
 	_build_music()
 	apply_quality()
+	var bonus := Game.claim_daily_bonus()
+	if bonus > 0:
+		toast("DAILY BONUS +$%d (day %d)!" % [bonus, Game.daily_streak])
 	if Game.pending_level > 0 and Game.pending_level <= LevelManager.LEVELS.size():
 		level_manager = LevelManager.new()
 		level_manager.world = self
@@ -129,6 +135,7 @@ func _spawn_actors() -> void:
 		var t := TrafficCar.new()
 		t.name = "Traffic%d" % i
 		add_child(t)
+		traffic.append(t)
 		var pos := Vector3.ZERO
 		for _attempt in 10:
 			var along := randf_range(CityBuilder.world_min() + 10.0, -CityBuilder.world_min() - 10.0)
@@ -200,9 +207,10 @@ func nearest_vehicle(pos: Vector3, max_dist: float) -> Vehicle:
 	return best
 
 
-func spawn_cash(pos: Vector3, amount: int) -> void:
+func spawn_cash(pos: Vector3, amount: int, rare := false) -> void:
 	var cash := CashPickup.new()
 	cash.amount = amount
+	cash.rare = rare
 	cash.world_ref = self
 	add_child(cash)
 	cash.global_position = pos
@@ -212,10 +220,46 @@ func on_npc_assaulted() -> void:
 	Game.add_heat(28.0)
 	if Game.wanted_stars >= 1:
 		toast("The heat is rising...")
+	_maybe_drop_briefcase()
 
 
 func on_npc_run_over(impact_speed: float) -> void:
 	Game.add_heat(35.0)
+	_maybe_drop_briefcase()
+
+
+func _maybe_drop_briefcase() -> void:
+	if randf() < 0.12:
+		var pos := player.global_position + Vector3(randf_range(-1.5, 1.5), 0.1, randf_range(-1.5, 1.5))
+		spawn_cash(pos, int(randf_range(150, 400)), true)
+
+
+func _trigger_close_call() -> void:
+	_close_call_cooldown = 3.0
+	Game.add_money(25)
+	if hud != null:
+		hud.call("popup", "CLOSE CALL +$25", Color(0.2, 0.9, 1.0))
+
+
+func _update_close_calls(delta: float) -> void:
+	if _close_call_cooldown > 0.0:
+		_close_call_cooldown -= delta
+		return
+	if player == null or player.in_vehicle == null:
+		return
+	if absf(player.in_vehicle.speed) < 16.0:
+		return
+	var pos := player.in_vehicle.global_position
+	for v in vehicles:
+		if v == player.in_vehicle:
+			continue
+		if v.global_position.distance_to(pos) < 3.4:
+			_trigger_close_call()
+			return
+	for t in traffic:
+		if is_instance_valid(t) and t.global_position.distance_to(pos) < 3.4:
+			_trigger_close_call()
+			return
 
 
 func apply_quality() -> void:
@@ -254,6 +298,7 @@ func _process(delta: float) -> void:
 	_update_wanted(delta)
 	_update_police_population(delta)
 	_update_courier(delta)
+	_update_close_calls(delta)
 	_update_hints()
 
 	_autosave_timer += delta
@@ -345,6 +390,7 @@ func _do_busted() -> void:
 	var fine := int(Game.money * 0.1)
 	Game.add_money(-fine)
 	Game.set_wanted(0)
+	Game.delivery_streak = 0
 	if hud != null:
 		hud.call("show_busted", fine)
 	await get_tree().create_timer(3.0).timeout
@@ -390,15 +436,23 @@ func _start_courier_delivery() -> void:
 
 
 func _complete_courier() -> void:
-	Game.add_money(courier_reward)
+	Game.delivery_streak += 1
+	Game.best_streak = maxi(Game.best_streak, Game.delivery_streak)
+	var mult := Game.streak_multiplier(Game.delivery_streak)
+	var payout := int(courier_reward * mult)
+	Game.add_money(payout)
 	Game.deliveries_done += 1
 	_clear_marker()
 	courier_state = 0
 	_courier_cooldown = randf_range(12.0, 25.0)
-	toast("Delivered! + $%d" % courier_reward)
+	if Game.delivery_streak >= 2:
+		toast("STREAK x%d - +%d%% bonus" % [Game.delivery_streak, int((mult - 1.0) * 100.0)])
+	else:
+		toast("Delivered! + $%d" % payout)
 
 
 func _fail_courier() -> void:
+	Game.delivery_streak = 0
 	_clear_marker()
 	courier_state = 0
 	_courier_cooldown = randf_range(15.0, 30.0)

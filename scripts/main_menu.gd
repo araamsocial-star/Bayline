@@ -5,6 +5,8 @@ extends Control
 const QUALITIES := ["low", "medium", "high"]
 
 var _music: AudioStreamPlayer
+var _click_audio: AudioStreamPlayer
+var _title: Label
 var _main_panel: VBoxContainer
 var _missions_panel: VBoxContainer
 var _garage_panel: VBoxContainer
@@ -13,6 +15,7 @@ var _panels: Array[Control] = []
 
 func _ready() -> void:
 	Game.load_settings()
+	_apply_theme()
 
 	var bg := ColorRect.new()
 	bg.color = Color(0.04, 0.06, 0.1)
@@ -43,6 +46,22 @@ func _ready() -> void:
 	title.position = Vector2(-170.0, 40.0)
 	title.custom_minimum_size = Vector2(340.0, 0.0)
 	add_child(title)
+	_title = title
+	_start_title_pulse()
+
+	var peek := Game.peek_daily_bonus()
+	if peek > 0:
+		var badge := Label.new()
+		badge.text = "DAILY BONUS READY: +$%d - claim it in Free Roam" % peek
+		badge.add_theme_font_size_override("font_size", 16)
+		badge.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+		badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		badge.add_theme_constant_override("outline_size", 6)
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		badge.position = Vector2(-200.0, 118.0)
+		badge.custom_minimum_size = Vector2(400.0, 0.0)
+		add_child(badge)
 
 	_main_panel = _build_main_panel()
 	add_child(_main_panel)
@@ -68,6 +87,71 @@ func _ready() -> void:
 	add_child(_music)
 	_music.finished.connect(_music.play)
 	_music.play()
+
+	_click_audio = AudioStreamPlayer.new()
+	_click_audio.stream = load("res://assets/audio/click.wav")
+	_click_audio.volume_db = -8.0
+	add_child(_click_audio)
+	_wire_button_sounds()
+
+
+func _apply_theme() -> void:
+	var th := Theme.new()
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.09, 0.13, 0.22)
+	normal.border_color = Color(1.0, 0.55, 0.2)
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(10)
+	normal.set_content_margin_all(10.0)
+	var hover := (normal.duplicate() as StyleBoxFlat)
+	hover.bg_color = Color(0.15, 0.21, 0.34)
+	hover.border_color = Color(1.0, 0.71, 0.33)
+	var pressed := (normal.duplicate() as StyleBoxFlat)
+	pressed.bg_color = Color(0.05, 0.08, 0.14)
+	var disabled := (normal.duplicate() as StyleBoxFlat)
+	disabled.bg_color = Color(0.07, 0.09, 0.14)
+	disabled.border_color = Color(0.35, 0.38, 0.45)
+	th.set_stylebox("normal", "Button", normal)
+	th.set_stylebox("hover", "Button", hover)
+	th.set_stylebox("pressed", "Button", pressed)
+	th.set_stylebox("disabled", "Button", disabled)
+	th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	th.set_font_size("font_size", "Button", 20)
+	th.set_color("font_color", "Button", Color(0.95, 0.95, 0.97))
+	th.set_color("font_hover_color", "Button", Color(1, 1, 1))
+	th.set_color("font_pressed_color", "Button", Color(1.0, 0.85, 0.6))
+	th.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.35))
+	theme = th
+
+
+func _start_title_pulse() -> void:
+	await get_tree().process_frame
+	if _title == null:
+		return
+	_title.pivot_offset = _title.size * 0.5
+	var tw := create_tween().set_loops()
+	tw.tween_property(_title, "scale", Vector2.ONE * 1.04, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(_title, "scale", Vector2.ONE, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _play_click() -> void:
+	if _click_audio != null:
+		_click_audio.play()
+
+
+func _find_buttons(node: Node) -> Array[Button]:
+	var out: Array[Button] = []
+	if node is Button:
+		out.append(node)
+	for child in node.get_children():
+		out.append_array(_find_buttons(child))
+	return out
+
+
+func _wire_button_sounds() -> void:
+	for btn in _find_buttons(self):
+		if not btn.pressed.is_connected(_play_click):
+			btn.pressed.connect(_play_click)
 
 
 func _build_main_panel() -> VBoxContainer:
@@ -213,10 +297,32 @@ func _refresh_garage() -> void:
 			row.add_child(action)
 		_garage_panel.add_child(row)
 
+	var next_def := {}
+	for def in CarCatalog.CARS:
+		if not Game.owned_cars.has(def.id):
+			next_def = def
+			break
+	if not next_def.is_empty():
+		var price := int(next_def.price)
+		var goal := Label.new()
+		goal.text = "Next unlock: %s - $%d / $%d" % [next_def.name, mini(Game.money, price), price]
+		goal.add_theme_font_size_override("font_size", 13)
+		goal.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
+		goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_garage_panel.add_child(goal)
+		var prog := ProgressBar.new()
+		prog.min_value = 0
+		prog.max_value = price
+		prog.value = mini(Game.money, price)
+		prog.show_percentage = false
+		prog.custom_minimum_size = Vector2(380.0, 12.0)
+		_garage_panel.add_child(prog)
+
 	var back := Button.new()
 	back.text = "Back"
 	back.pressed.connect(func() -> void: _switch(_main_panel))
 	_garage_panel.add_child(back)
+	_wire_button_sounds()
 
 
 func _select_car(car_id: String) -> void:
@@ -263,6 +369,10 @@ func _on_new_game() -> void:
 	Game.levels_completed = 0
 	Game.owned_cars = ["taxi"]
 	Game.selected_car = "taxi"
+	Game.delivery_streak = 0
+	Game.best_streak = 0
+	Game.last_played_day = ""
+	Game.daily_streak = 0
 	_start_world(0)
 
 

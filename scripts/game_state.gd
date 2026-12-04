@@ -19,6 +19,11 @@ var selected_car: String = "taxi"
 var levels_completed: int = 0
 var pending_level: int = 0
 
+var delivery_streak: int = 0
+var best_streak: int = 0
+var last_played_day: String = ""
+var daily_streak: int = 0
+
 var pending_spawn: Vector3 = Vector3.ZERO
 var has_pending_spawn: bool = false
 
@@ -75,6 +80,37 @@ func heat_for_stars(stars: int) -> float:
 	return 0.0
 
 
+func streak_multiplier(streak: int) -> float:
+	return 1.0 + 0.2 * minf(maxi(streak - 1, 0), 10.0)
+
+
+func daily_bonus_ready() -> bool:
+	return last_played_day != Time.get_date_string_from_system()
+
+
+## Peeks at today's bonus without claiming it.
+func peek_daily_bonus() -> int:
+	if not daily_bonus_ready():
+		return 0
+	return 100 + 50 * mini(daily_streak, 4)
+
+
+## Claims the daily bonus once per calendar day. Consecutive days grow it.
+func claim_daily_bonus() -> int:
+	if not daily_bonus_ready():
+		return 0
+	var yesterday := Time.get_unix_time_from_system() - 86400.0
+	var yesterday_str := Time.get_date_string_from_unix_time(int(yesterday))
+	if last_played_day == yesterday_str:
+		daily_streak += 1
+	else:
+		daily_streak = 1
+	last_played_day = Time.get_date_string_from_system()
+	var bonus := 100 + 50 * mini(daily_streak - 1, 4)
+	add_money(bonus)
+	return bonus
+
+
 func press_touch_punch() -> void:
 	_touch_punch = true
 
@@ -106,6 +142,10 @@ func save_game(player_pos: Vector3) -> void:
 		"owned_cars": owned_cars,
 		"selected_car": selected_car,
 		"levels_completed": levels_completed,
+		"delivery_streak": delivery_streak,
+		"best_streak": best_streak,
+		"last_played_day": last_played_day,
+		"daily_streak": daily_streak,
 		"player_pos": [player_pos.x, player_pos.y, player_pos.z],
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -137,6 +177,10 @@ func load_game() -> bool:
 	if not owned_cars.has(selected_car):
 		selected_car = str(owned_cars[0])
 	levels_completed = int(parsed.get("levels_completed", 0))
+	delivery_streak = int(parsed.get("delivery_streak", 0))
+	best_streak = int(parsed.get("best_streak", 0))
+	last_played_day = str(parsed.get("last_played_day", ""))
+	daily_streak = int(parsed.get("daily_streak", 0))
 	var p: Variant = parsed.get("player_pos", [0.0, 0.0, 0.0])
 	if typeof(p) == TYPE_ARRAY and (p as Array).size() == 3:
 		pending_spawn = Vector3(float(p[0]), float(p[1]), float(p[2]))

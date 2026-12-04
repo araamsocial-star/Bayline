@@ -170,6 +170,41 @@ func _run() -> void:
 	check(Game.levels_completed >= 1, "level completion recorded (%d)" % Game.levels_completed)
 	check(Game.pending_level == 0, "level state resets to free roam")
 
+	# --- addiction pass: streaks, daily bonus, close calls, rare drops
+	check(world.traffic.size() == 12, "traffic array tracks 12 cars (got %d)" % world.traffic.size())
+	Game.delivery_streak = 0
+	check(absf(Game.streak_multiplier(1) - 1.0) < 0.001, "streak multiplier at x1 is 1.0")
+	check(absf(Game.streak_multiplier(6) - 2.0) < 0.001, "streak multiplier at x6 is 2.0")
+	check(absf(Game.streak_multiplier(99) - 3.0) < 0.001, "streak multiplier caps at 3.0")
+	world.courier_reward = 200
+	Game.delivery_streak = 3
+	Game.money = 0
+	world._complete_courier()
+	check(Game.money == 320, "streak payout applies +20%%/streak bonus (x4 = 160%% of $200, money=%d)" % Game.money)
+	check(Game.delivery_streak == 4, "streak increments on delivery")
+	check(Game.best_streak >= 4, "best streak recorded (%d)" % Game.best_streak)
+	world._fail_courier()
+	check(Game.delivery_streak == 0, "failed delivery resets streak")
+
+	Game.last_played_day = "2000-01-01"
+	var daily := Game.claim_daily_bonus()
+	check(daily == 100, "daily bonus claims (got %d)" % daily)
+	check(Game.claim_daily_bonus() == 0, "daily bonus only once per day")
+	check(not Game.daily_bonus_ready(), "daily bonus marked claimed")
+
+	Game.money = 0
+	world._trigger_close_call()
+	check((world.get("_close_call_cooldown") as float) > 0.0, "close call sets cooldown")
+	check(Game.money == 25, "close call pays $25 (money=%d)" % Game.money)
+
+	world.spawn_cash(player.global_position + Vector3(3.0, 0.1, 0.0), 200, true)
+	await get_tree().process_frame
+	var rare_found := false
+	for c in world.get_children():
+		if c is CashPickup and c.rare:
+			rare_found = true
+	check(rare_found, "rare briefcase spawns")
+
 	# --- NPC wandering (any standing pedestrian, so one pinned NPC cannot flake)
 	Game.set_wanted(0)
 	var standing: Array[NPC] = []
@@ -212,16 +247,26 @@ func _run() -> void:
 	Game.owned_cars = ["taxi", "gt"]
 	Game.selected_car = "gt"
 	Game.levels_completed = 2
+	Game.delivery_streak = 5
+	Game.best_streak = 7
+	Game.daily_streak = 2
+	Game.last_played_day = "2026-01-02"
 	Game.save_game(player.global_position)
 	check(Game.has_save(), "save file written")
 	Game.money = 0
 	Game.owned_cars = ["taxi"]
 	Game.selected_car = "taxi"
 	Game.levels_completed = 0
+	Game.delivery_streak = 0
+	Game.best_streak = 0
+	Game.daily_streak = 0
+	Game.last_played_day = ""
 	check(Game.load_game(), "save loads back")
 	check(Game.money == 1234, "save/load roundtrip preserves money")
 	check(Game.owned_cars.has("gt") and Game.selected_car == "gt", "garage ownership persists")
 	check(Game.levels_completed == 2, "level progress persists")
+	check(Game.delivery_streak == 5 and Game.best_streak == 7, "streak progress persists")
+	check(Game.daily_streak == 2 and Game.last_played_day == "2026-01-02", "daily bonus state persists")
 	check(CarCatalog.CARS.size() == 6, "car catalog has 6 cars")
 	check(CarCatalog.by_id("gt").name == "Cheetah GT", "catalog lookup by id")
 
