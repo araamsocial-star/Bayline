@@ -370,13 +370,13 @@ func _draw_minimap() -> void:
 		_minimap.draw_line(c1, c2, Color(1, 1, 1, 0.18), 2.0)
 
 	for unit in world.police_units:
-		var rel: Vector2 = (unit.global_position - player.global_position) * scale
+		var rel: Vector3 = (unit.global_position - player.global_position) * scale
 		var pos := center + Vector2(rel.x, rel.z)
 		pos = center + (pos - center).limit_length(radius - 6.0)
 		_minimap.draw_circle(pos, 4.0, Color(1.0, 0.2, 0.2))
 
 	if world.courier_marker != null:
-		var mrel: Vector2 = (world.courier_marker.global_position - player.global_position) * scale
+		var mrel: Vector3 = (world.courier_marker.global_position - player.global_position) * scale
 		var mpos := center + Vector2(mrel.x, mrel.z)
 		mpos = center + (mpos - center).limit_length(radius - 6.0)
 		_minimap.draw_circle(mpos, 5.0, Color(1.0, 0.85, 0.2))
