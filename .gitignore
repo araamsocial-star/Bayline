@@ -1,0 +1,12 @@
+# Godot
+.godot/
+*.tmp
+
+# Android build template artifacts (keep template config, ignore build outputs)
+android/build/build/
+android/build/.gradle/
+android/build/local.properties
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,34 @@
+; Engine configuration file.
+; Bayline - original open-world crime adventure (Godot 4.3+, mobile renderer)
+
+config_version=5
+
+[application]
+
+config/name="Bayline"
+config/description="An original open-world crime adventure. Drive, hustle and outsmart the heat across Costa Verde. Laptop, desktop and mobile."
+run/main_scene="res://scenes/main_menu.tscn"
+config/features=PackedStringArray("4.3")
+config/icon="res://icon.svg"
+
+[autoload]
+
+Game="*res://scripts/game_state.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
