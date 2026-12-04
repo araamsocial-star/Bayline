@@ -13,6 +13,8 @@ const TURN_SPEED := 1.9
 var speed := 0.0
 var driver: Player = null
 var is_police := false
+var perf_speed := 1.0
+var perf_accel := 1.0
 
 var _cam: Camera3D
 var _visual: Node3D
@@ -109,7 +111,7 @@ func _read_steer() -> float:
 
 func _drive(delta: float, throttle: float, steer: float) -> void:
 	if throttle > 0.0:
-		speed += ACCEL * throttle * delta
+		speed += ACCEL * perf_accel * throttle * delta
 	elif throttle < 0.0:
 		if speed > 0.5:
 			speed -= BRAKE * delta
@@ -117,7 +119,7 @@ func _drive(delta: float, throttle: float, steer: float) -> void:
 			speed = maxf(speed + ACCEL * throttle * 0.6 * delta, -MAX_REVERSE)
 	else:
 		speed = move_toward(speed, 0.0, FRICTION * delta)
-	speed = clampf(speed, -MAX_REVERSE, MAX_SPEED)
+	speed = clampf(speed, -MAX_REVERSE, MAX_SPEED * perf_speed)
 
 	var turn := steer * TURN_SPEED * delta * clampf(absf(speed) / 8.0, 0.0, 1.0) * signf(speed)
 	rotation.y -= turn

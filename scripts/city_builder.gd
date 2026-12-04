@@ -64,10 +64,7 @@ func _build_ground() -> void:
 	var size := city_size()
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(size, size)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.13, 0.13, 0.15)
-	mat.roughness = 0.95
-	mesh.material = mat
+	mesh.material = _asphalt_material()
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	add_child(mi)
@@ -81,6 +78,44 @@ func _build_ground() -> void:
 	col.position = Vector3(0, -0.5, 0)
 	body.add_child(col)
 	add_child(body)
+
+
+func _noise() -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	n.frequency = 0.02
+	n.fractal_octaves = 4
+	return n
+
+
+func _asphalt_material() -> StandardMaterial3D:
+	var noise := _noise()
+	var albedo_tex := NoiseTexture2D.new()
+	albedo_tex.noise = noise
+	albedo_tex.seamless = true
+	albedo_tex.width = 256
+	albedo_tex.height = 256
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.145, 0.145, 0.155))
+	ramp.add_point(0.5, Color(0.175, 0.175, 0.185))
+	ramp.set_color(1, Color(0.215, 0.215, 0.225))
+	albedo_tex.color_ramp = ramp
+	var bump_tex := NoiseTexture2D.new()
+	bump_tex.noise = noise
+	bump_tex.seamless = true
+	bump_tex.width = 256
+	bump_tex.height = 256
+	bump_tex.as_normal_map = true
+	bump_tex.bump_strength = 8.0
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = albedo_tex
+	mat.roughness = 0.9
+	mat.normal_enabled = true
+	mat.normal_texture = bump_tex
+	mat.normal_scale = 0.35
+	mat.uv1_scale = Vector3(90.0, 90.0, 1.0)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return mat
 
 
 func _build_blocks() -> void:

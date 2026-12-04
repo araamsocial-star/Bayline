@@ -3,20 +3,22 @@
 An **original open-world crime adventure** for laptop, desktop and mobile, built with **Godot 4.3**.
 Drive, hustle and outsmart the heat across Costa Verde — a neon-soaked port city.
 
-> 100% original IP. Every asset (world, code, audio) is procedural or generated in-repo.
-> No third-party or licensed content. Mechanically inspired by the open-world sandbox
-> genre; legally clean for commercial release.
+> 100% original IP. All code and audio is generated in-repo; 3D models come from
+> CC0 public-domain packs (Kenney, Quaternius — see [ASSETS.md](ASSETS.md)).
+> Mechanically inspired by the open-world sandbox genre; legally clean for commercial release.
 
 ## What's in this build (playable vertical slice)
 
-- **Procedural city** — 9×9 road grid, buildings with collision, neon signs, street lamps, lane markings
-- **On-foot & driving** — third-person controller + arcade vehicles with chase cams, engine audio, crash damping
+- **Realistic city** — 9×9 road grid with real CC0 building models, park greenery, pavement, procedural asphalt with normal mapping, street lamps, lane markings
+- **On-foot & driving** — skinned animated characters (walk/run/idle/punch), real car models, arcade vehicles with chase cams, engine audio, crash damping
+- **Missions (levels)** — 5 story missions with unlock progression: deliveries, checkpoint races, police escapes; rewards + persistent unlocks
+- **Garage** — 6 buyable cars with distinct performance (top speed / acceleration); buy with cash, select your ride, it spawns with you in the world
 - **Wanted system (1–5 stars)** — heat rises from assaults/hit-and-runs; police AI units spawn, chase, ram and **bust** you (fine = 10% cash); escape by staying out of sight
-- **Living streets** — wandering/fleeing pedestrians, ambient traffic, knockdowns, cash drops
+- **Living streets** — wandering/fleeing pedestrians, right-hand traffic with self-resolving jams, knockdowns, cash drops
 - **Courier hustle** — repeatable pickup→delivery timed missions (the revenue-prototype core loop)
-- **Day/night cycle**, glow/neon nights, quality settings (Low/Medium/High, dynamic resolution)
+- **Day/night cycle**, SSAO + SSR + volumetric fog on desktop-high, quality settings (Low/Medium/High, dynamic resolution)
 - **Mobile-ready** — touch joystick + RUN/CAR/HIT buttons, mobile renderer, dynamic resolution
-- **Save system** — autosave every 30s, Continue from main menu, persistent economy
+- **Save system** — autosave every 30s, Continue from main menu, persistent economy, garage and mission progress
 - **Procedural audio** — engine, siren, punch, cash, menu/ambient music (all generated, royalty-free)
 
 ## Run it
@@ -46,14 +48,18 @@ See [docs/EXPORT.md](docs/EXPORT.md) for step-by-step Windows/Linux/macOS and An
 ## Project layout
 
 ```
-project.godot          Godot project (mobile renderer, 1280x720, landscape)
+project.godot          Godot project (Forward+ desktop / mobile renderer, 1280x720, landscape)
 scenes/                main_menu.tscn, world.tscn (thin roots — everything is built in code)
 scripts/
-  game_state.gd        autoload: economy, heat, touch input bus, save/load
-  world.gd             orchestrator: wanted loop, police population, courier, day/night
-  city_builder.gd      procedural city (MultiMesh buildings, lamps, lane dashes)
+  game_state.gd        autoload: economy, heat, garage, level progress, touch bus, save/load
+  world.gd             orchestrator: wanted loop, police population, courier, levels, day/night
+  level_manager.gd     story missions: deliveries / checkpoint races / escapes
+  car_catalog.gd       buyable car lineup with per-car performance
+  city_builder.gd      city construction (CC0 buildings, asphalt, lamps, lane dashes)
+  character_model.gd   animated-character helper (scale normalization, anim lookup)
+  car_model.gd         car-model helper (model attach, orientation)
   player.gd            on-foot controller, camera, punch, vehicle enter/exit
-  vehicle.gd           arcade driving base (player-drivable)
+  vehicle.gd           arcade driving base (player-drivable, performance-scaled)
   police.gd            pursuit AI + siren + light bar
   traffic_car.gd       ambient traffic
   npc.gd               pedestrians: wander / flee / knockdown / cash drops

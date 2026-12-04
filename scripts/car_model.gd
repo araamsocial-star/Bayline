@@ -17,9 +17,10 @@ const CIVILIAN: Array[String] = [
 ]
 
 
-static func attach(parent: Node3D, police := false) -> Node3D:
+static func attach(parent: Node3D, police := false, model_path := "") -> Node3D:
 	var pool := POLICE if police else CIVILIAN
-	var scene: PackedScene = load(pool[randi() % pool.size()])
+	var chosen := model_path if model_path != "" else pool[randi() % pool.size()]
+	var scene: PackedScene = load(chosen)
 	var visual := Node3D.new()
 	visual.name = "Visual"
 	visual.rotation.y = PI

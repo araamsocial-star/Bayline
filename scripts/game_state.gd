@@ -14,6 +14,11 @@ var graphics_quality: String = "medium"
 var total_earned: int = 0
 var deliveries_done: int = 0
 
+var owned_cars: Array = ["taxi"]
+var selected_car: String = "taxi"
+var levels_completed: int = 0
+var pending_level: int = 0
+
 var pending_spawn: Vector3 = Vector3.ZERO
 var has_pending_spawn: bool = false
 
@@ -60,6 +65,16 @@ func is_mobile() -> bool:
 	return OS.has_feature("mobile")
 
 
+func heat_for_stars(stars: int) -> float:
+	match stars:
+		1: return 25.0
+		2: return 60.0
+		3: return 120.0
+		4: return 200.0
+		5: return 300.0
+	return 0.0
+
+
 func press_touch_punch() -> void:
 	_touch_punch = true
 
@@ -88,6 +103,9 @@ func save_game(player_pos: Vector3) -> void:
 		"total_earned": total_earned,
 		"deliveries_done": deliveries_done,
 		"graphics_quality": graphics_quality,
+		"owned_cars": owned_cars,
+		"selected_car": selected_car,
+		"levels_completed": levels_completed,
 		"player_pos": [player_pos.x, player_pos.y, player_pos.z],
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -112,6 +130,13 @@ func load_game() -> bool:
 	total_earned = int(parsed.get("total_earned", 0))
 	deliveries_done = int(parsed.get("deliveries_done", 0))
 	graphics_quality = str(parsed.get("graphics_quality", "medium"))
+	var owned: Variant = parsed.get("owned_cars", ["taxi"])
+	if typeof(owned) == TYPE_ARRAY and (owned as Array).size() > 0:
+		owned_cars = owned
+	selected_car = str(parsed.get("selected_car", "taxi"))
+	if not owned_cars.has(selected_car):
+		selected_car = str(owned_cars[0])
+	levels_completed = int(parsed.get("levels_completed", 0))
 	var p: Variant = parsed.get("player_pos", [0.0, 0.0, 0.0])
 	if typeof(p) == TYPE_ARRAY and (p as Array).size() == 3:
 		pending_spawn = Vector3(float(p[0]), float(p[1]), float(p[2]))

@@ -6,6 +6,8 @@ extends CharacterBody3D
 const CRUISE_SPEED := 8.0
 
 var direction := Vector3.FORWARD
+var axis := 0
+var line := 0.0
 var _stop_timer := 0.0
 var _blocked_time := 0.0
 var _half := 0.0
@@ -35,10 +37,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		_blocked_time += delta
 		if _blocked_time > 6.0:
-			_blocked_time = 0.0
-			_stop_timer = 0.0
-			direction = -direction
-			rotation.y = atan2(-direction.x, -direction.z)
+			_turn_around()
 		return
 	_blocked_time = 0.0
 
@@ -53,5 +52,17 @@ func _physics_process(delta: float) -> void:
 			_stop_timer = randf_range(1.5, 3.5)
 
 	if absf(global_position.x) > _half - 4.0 or absf(global_position.z) > _half - 4.0:
-		direction = -direction
-		rotation.y = atan2(-direction.x, -direction.z)
+		_turn_around()
+
+
+## Flips direction AND mirrors to the opposite lane, so a turned car never
+## drives head-on into traffic it was just following.
+func _turn_around() -> void:
+	direction = -direction
+	rotation.y = atan2(-direction.x, -direction.z)
+	_blocked_time = 0.0
+	_stop_timer = 0.0
+	if axis == 0:
+		global_position.x = 2.0 * line - global_position.x
+	else:
+		global_position.z = 2.0 * line - global_position.z

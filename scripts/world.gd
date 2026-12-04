@@ -29,6 +29,9 @@ var courier_time_left := 0.0
 var courier_reward := 0
 var _courier_cooldown := 6.0
 
+var level_active := false
+var level_manager: LevelManager = null
+
 var _music: AudioStreamPlayer
 
 
@@ -42,6 +45,11 @@ func _ready() -> void:
 	_build_hud()
 	_build_music()
 	apply_quality()
+	if Game.pending_level > 0 and Game.pending_level <= LevelManager.LEVELS.size():
+		level_manager = LevelManager.new()
+		level_manager.world = self
+		level_manager.level_index = Game.pending_level - 1
+		add_child(level_manager)
 
 
 func _build_environment() -> void:
@@ -49,8 +57,9 @@ func _build_environment() -> void:
 	sun.rotation_degrees = Vector3(-48, -32, 0)
 	sun.light_energy = 1.1
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 140.0
+	sun.directional_shadow_max_distance = 160.0
 	sun.directional_shadow_fade_start = 0.9
+	sun.shadow_blur = 1.4
 	add_child(sun)
 
 	var we := WorldEnvironment.new()
@@ -58,13 +67,17 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.18, 0.42, 0.72)
-	sky_mat.sky_horizon_color = Color(0.72, 0.72, 0.70)
-	sky_mat.ground_bottom_color = Color(0.12, 0.12, 0.14)
-	sky_mat.ground_horizon_color = Color(0.55, 0.55, 0.55)
+	sky_mat.sky_top_color = Color(0.12, 0.36, 0.68)
+	sky_mat.sky_horizon_color = Color(0.78, 0.76, 0.72)
+	sky_mat.sky_curve = 0.12
+	sky_mat.ground_bottom_color = Color(0.1, 0.1, 0.12)
+	sky_mat.ground_horizon_color = Color(0.6, 0.58, 0.55)
+	sky_mat.sun_angle_max = 30.0
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_energy = 1.1
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 6.0
 	env.glow_enabled = true
@@ -91,6 +104,17 @@ func _spawn_player() -> void:
 
 
 func _spawn_actors() -> void:
+	var owned_car := Vehicle.new()
+	owned_car.name = "PlayerCar"
+	var car_def := CarCatalog.by_id(Game.selected_car)
+	owned_car.perf_speed = car_def.speed
+	owned_car.perf_accel = car_def.accel
+	add_child(owned_car)
+	var mid := CityBuilder.road_center(floori(CityBuilder.GRID * 0.5))
+	owned_car.global_position = city.random_road_point(mid - 10.0, mid + 10.0, 5.5)
+	owned_car.rotation.y = randf_range(0.0, TAU)
+	vehicles.append(owned_car)
+
 	for i in 9:
 		var v := Vehicle.new()
 		v.name = "Car%d" % i
@@ -115,9 +139,13 @@ func _spawn_actors() -> void:
 			if axis == 0:
 				t.direction = Vector3(0, 0, -dir)
 				pos = Vector3(line + lane * dir, 0.2, along)
+				t.axis = 0
+				t.line = line
 			else:
 				t.direction = Vector3(-dir, 0, 0)
 				pos = Vector3(along, 0.2, line - lane * dir)
+				t.axis = 1
+				t.line = line
 			var clear := true
 			for u in used_lanes:
 				if u.distance_to(pos) < 14.0:
@@ -198,6 +226,11 @@ func apply_quality() -> void:
 	env.glow_enabled = q != "low"
 	env.ssao_enabled = q == "high" and not mobile
 	env.fog_enabled = q != "low"
+	env.ssr_enabled = q == "high" and not mobile
+	env.volumetric_fog_enabled = q == "high" and not mobile
+	if env.volumetric_fog_enabled:
+		env.volumetric_fog_density = 0.012
+		env.volumetric_fog_albedo = Color(0.8, 0.8, 0.85)
 
 	var msaa := Viewport.MSAA_DISABLED
 	if q == "medium":
@@ -326,6 +359,8 @@ func _do_busted() -> void:
 
 
 func _update_courier(delta: float) -> void:
+	if level_active:
+		return
 	match courier_state:
 		0:
 			_courier_cooldown -= delta
@@ -414,6 +449,9 @@ func _clear_marker() -> void:
 func _on_marker_entered(body: Node3D) -> void:
 	if not (body is Player):
 		return
+	if level_active and level_manager != null:
+		level_manager.call("on_marker_reached")
+		return
 	if courier_state == 1:
 		_start_courier_delivery()
 	elif courier_state == 2:
@@ -422,6 +460,9 @@ func _on_marker_entered(body: Node3D) -> void:
 
 func _update_hints() -> void:
 	if hud == null:
+		return
+	if level_active and level_manager != null:
+		hud.call("set_hint", level_manager.call("objective_text"))
 		return
 	var hint := ""
 	if player.in_vehicle != null:

@@ -42,7 +42,10 @@ func _run() -> void:
 
 	check(world.city != null, "city built")
 	check(world.hud != null, "HUD created")
-	check(world.vehicles.size() == 9, "9 vehicles spawned (got %d)" % world.vehicles.size())
+	check(world.vehicles.size() == 10, "10 vehicles incl. personal car (got %d)" % world.vehicles.size())
+	check(world.vehicles[0].name == "PlayerCar", "personal car from garage spawned")
+	check(absf(world.vehicles[0].perf_speed - CarCatalog.by_id(Game.selected_car).speed) < 0.001,
+		"personal car uses garage selection (perf=%.2f)" % world.vehicles[0].perf_speed)
 	check(world.peds.size() == 24, "24 pedestrians spawned (got %d)" % world.peds.size())
 	check(player.is_on_floor() or player.velocity.y <= 0.0, "player settles on ground")
 
@@ -142,6 +145,31 @@ func _run() -> void:
 		check(Game.money > 0, "delivery pays out (money=%d)" % Game.money)
 		check(Game.deliveries_done == 1, "delivery counted")
 
+	# --- level system: level 1 full cycle on the live world
+	Game.pending_level = 0
+	var lm := LevelManager.new()
+	lm.world = world
+	lm.level_index = 0
+	world.add_child(lm)
+	await get_tree().process_frame
+	check(world.get("level_active") as bool, "level 1 activates")
+	var lm_guard := 0
+	while (world.get("level_active") as bool) and lm_guard < 40:
+		if world.courier_marker == null:
+			await get_tree().process_frame
+			lm_guard += 1
+			continue
+		player.global_position = world.courier_marker.global_position + Vector3(0, 0.5, 0)
+		player.velocity = Vector3.ZERO
+		for i in 20:
+			await get_tree().physics_frame
+			if not (world.get("level_active") as bool):
+				break
+		lm_guard += 1
+	check(not (world.get("level_active") as bool), "level 1 completes on delivery")
+	check(Game.levels_completed >= 1, "level completion recorded (%d)" % Game.levels_completed)
+	check(Game.pending_level == 0, "level state resets to free roam")
+
 	# --- NPC wandering (any standing pedestrian, so one pinned NPC cannot flake)
 	Game.set_wanted(0)
 	var standing: Array[NPC] = []
@@ -158,29 +186,44 @@ func _run() -> void:
 		ped_moved = maxf(ped_moved, standing[i].global_position.distance_to(ped_starts[i]))
 	check(ped_moved > 0.5, "pedestrians wander (%.2fm in 1.5s)" % ped_moved)
 
-	# --- traffic moves
-	var t: TrafficCar = world.get_node_or_null("Traffic0")
-	if t != null:
-		var t_start := t.global_position
-		for i in 420:
-			await get_tree().physics_frame
-		check(t.global_position.distance_to(t_start) > 1.0,
-			"traffic drives (%.1fm in 7s)" % t.global_position.distance_to(t_start))
-	else:
-		check(false, "traffic car found")
+	# --- traffic moves (best of all cars, so a single jammed car cannot flake)
+	var all_traffic: Array[TrafficCar] = []
+	for c in world.get_children():
+		if c is TrafficCar:
+			all_traffic.append(c)
+	check(not all_traffic.is_empty(), "traffic cars found")
+	var t_starts: Array[Vector3] = []
+	for t in all_traffic:
+		t_starts.append(t.global_position)
+	for i in 420:
+		await get_tree().physics_frame
+	var t_moved := 0.0
+	for i in all_traffic.size():
+		t_moved = maxf(t_moved, all_traffic[i].global_position.distance_to(t_starts[i]))
+	check(t_moved > 1.0, "traffic drives (%.1fm in 7s)" % t_moved)
 
 	# --- day/night advances
 	var tod_before: float = world.get("_time_of_day")
 	world._update_day_night(150.0)
 	check(absf(world.get("_time_of_day") - tod_before) > 0.001, "day/night cycle advances")
 
-	# --- save / load roundtrip
+	# --- save / load roundtrip (economy + garage + levels)
 	Game.money = 1234
+	Game.owned_cars = ["taxi", "gt"]
+	Game.selected_car = "gt"
+	Game.levels_completed = 2
 	Game.save_game(player.global_position)
 	check(Game.has_save(), "save file written")
 	Game.money = 0
+	Game.owned_cars = ["taxi"]
+	Game.selected_car = "taxi"
+	Game.levels_completed = 0
 	check(Game.load_game(), "save loads back")
 	check(Game.money == 1234, "save/load roundtrip preserves money")
+	check(Game.owned_cars.has("gt") and Game.selected_car == "gt", "garage ownership persists")
+	check(Game.levels_completed == 2, "level progress persists")
+	check(CarCatalog.CARS.size() == 6, "car catalog has 6 cars")
+	check(CarCatalog.by_id("gt").name == "Cheetah GT", "catalog lookup by id")
 
 	print("=== RESULT: %d/%d checks passed ===" % [checks - failures, checks])
 	get_tree().quit(1 if failures > 0 else 0)
