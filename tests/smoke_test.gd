@@ -1,0 +1,172 @@
+extends Node
+## Headless smoke test: boots the real world scene and exercises every
+## gameplay system. Run with:
+##   godot --headless --path . res://tests/smoke_test.tscn
+## Exits 0 on success, 1 on any failure.
+
+var world: Node3D = null
+var failures := 0
+var checks := 0
+
+
+func check(cond: bool, label: String) -> void:
+	checks += 1
+	if cond:
+		print("PASS: " + label)
+	else:
+		failures += 1
+		printerr("FAIL: " + label)
+
+
+func _ready() -> void:
+	await _run()
+
+
+func _fail(msg: String) -> void:
+	printerr("SMOKE TEST ABORTED: " + msg)
+	get_tree().quit(1)
+
+
+func _run() -> void:
+	print("=== BAYLINE SMOKE TEST ===")
+
+	world = (load("res://scenes/world.tscn") as PackedScene).instantiate()
+	add_child(world)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var player: Player = world.get("player")
+	if player == null:
+		_fail("player did not spawn")
+		return
+
+	check(world.city != null, "city built")
+	check(world.hud != null, "HUD created")
+	check(world.vehicles.size() == 9, "9 vehicles spawned (got %d)" % world.vehicles.size())
+	check(world.peds.size() == 24, "24 pedestrians spawned (got %d)" % world.peds.size())
+	check(player.is_on_floor() or player.velocity.y <= 0.0, "player settles on ground")
+
+	# --- spawn point sanity: player must not be wedged inside a building
+	var start_pos: Vector3 = player.global_position
+	for i in 30:
+		player.velocity = Vector3(3, 0, 0)
+		await get_tree().physics_frame
+	var moved: float = player.global_position.distance_to(start_pos)
+	check(moved > 0.5, "player spawn not wedged in geometry (moved %.2fm)" % moved)
+
+	# --- vehicle drive
+	var v: Vehicle = world.vehicles[0]
+	var v_start := v.global_position
+	for i in 60:
+		v._drive(1.0 / 60.0, 1.0, 0.0)
+	check(v.global_position.distance_to(v_start) > 2.0,
+		"vehicle accelerates forward (%.1fm in 1s)" % v.global_position.distance_to(v_start))
+	check(absf(v.speed) > 1.0 and absf(v.speed) <= Vehicle.MAX_SPEED + 0.1,
+		"vehicle speed clamped (speed=%.1f)" % v.speed)
+
+	# --- enter / exit vehicle
+	player.global_position = v.global_position + Vector3(2.5, 0.3, 0)
+	player.enter_vehicle(v)
+	check(player.in_vehicle == v, "player enters vehicle")
+	check(not player.visible, "player hidden while driving")
+	player.exit_vehicle()
+	check(player.in_vehicle == null and player.visible, "player exits vehicle")
+
+	# --- punch -> knockdown -> heat -> wanted
+	var npc: NPC = world.peds[0]
+	player.velocity = Vector3.ZERO
+	player._model.rotation.y = 0.0
+	npc.global_position = player.global_position + Vector3(0, 0.5, -1.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Game.heat = 0.0
+	Game.set_wanted(0)
+	player._do_punch()
+	await get_tree().physics_frame
+	check(npc.state == NPC.State.DOWN, "punched NPC knocked down")
+	check(Game.wanted_stars >= 1, "assault raises wanted (stars=%d)" % Game.wanted_stars)
+
+	# --- heat ladder
+	Game.add_heat(400.0)
+	check(Game.wanted_stars == 5, "heat ladder caps at 5 stars")
+
+	# --- police population follows stars
+	Game.set_wanted(3)
+	world._police_timer = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(world.police_units.size() == 3,
+		"3-star wanted spawns 3 police units (got %d)" % world.police_units.size())
+	for unit in world.police_units:
+		unit.global_position = player.global_position + Vector3(40, 0.2, 0)
+
+	# --- natural bust: police adjacent + player stopped -> busted flow
+	Game.money = 1000
+	var police: PoliceCar = world.police_units[0]
+	police.global_position = player.global_position + Vector3(2.0, 0.2, 0)
+	await get_tree().create_timer(4.0).timeout
+	check(Game.wanted_stars == 0, "police contact + stopped player -> busted")
+	check(Game.money == 900, "bust fine = 10%% of cash (money=%d)" % Game.money)
+	check(world.police_units.is_empty(), "police cleared after bust")
+
+	# --- courier mission cycle
+	Game.set_wanted(0)
+	Game.money = 0
+	world._courier_cooldown = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(world.courier_state == 1, "courier pickup appears")
+	check(world.courier_marker != null, "courier marker spawned")
+
+	player.global_position = world.courier_marker.global_position + Vector3(0, 0.5, 0)
+	player.velocity = Vector3.ZERO
+	for i in 20:
+		await get_tree().physics_frame
+		if world.courier_state == 2:
+			break
+	check(world.courier_state == 2, "pickup collected -> delivery state")
+
+	if world.courier_state == 2 and world.courier_marker != null:
+		player.global_position = world.courier_marker.global_position + Vector3(0, 0.5, 0)
+		for i in 20:
+			await get_tree().physics_frame
+			if world.courier_state == 0:
+				break
+		check(Game.money > 0, "delivery pays out (money=%d)" % Game.money)
+		check(Game.deliveries_done == 1, "delivery counted")
+
+	# --- NPC wandering
+	var ped: NPC = world.peds[1]
+	Game.set_wanted(0)
+	var ped_start := ped.global_position
+	for i in 90:
+		await get_tree().physics_frame
+	check(ped.global_position.distance_to(ped_start) > 0.5,
+		"pedestrians wander (%.2fm in 1.5s)" % ped.global_position.distance_to(ped_start))
+
+	# --- traffic moves
+	var t: TrafficCar = world.get_node_or_null("Traffic0")
+	if t != null:
+		var t_start := t.global_position
+		for i in 300:
+			await get_tree().physics_frame
+		check(t.global_position.distance_to(t_start) > 1.0,
+			"traffic drives (%.1fm in 5s)" % t.global_position.distance_to(t_start))
+	else:
+		check(false, "traffic car found")
+
+	# --- day/night advances
+	var tod_before: float = world.get("_time_of_day")
+	world._update_day_night(150.0)
+	check(absf(world.get("_time_of_day") - tod_before) > 0.001, "day/night cycle advances")
+
+	# --- save / load roundtrip
+	Game.money = 1234
+	Game.save_game(player.global_position)
+	check(Game.has_save(), "save file written")
+	Game.money = 0
+	check(Game.load_game(), "save loads back")
+	check(Game.money == 1234, "save/load roundtrip preserves money")
+
+	print("=== RESULT: %d/%d checks passed ===" % [checks - failures, checks])
+	get_tree().quit(1 if failures > 0 else 0)

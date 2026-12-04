@@ -64,6 +64,18 @@ assets/audio/          procedurally generated WAVs
 docs/                  GDD, monetization, export guides
 ```
 
+## Testing
+
+The project ships with a headless smoke test that boots the real world and exercises
+every gameplay system (spawning, driving, enter/exit, punch -> heat -> police -> bust,
+courier missions, NPC/traffic movement, day/night, save/load):
+
+```bash
+godot --headless --path . res://tests/smoke_test.tscn
+```
+
+Exit code 0 = all checks passed. Also validated with `gdparse` (gdtoolkit) for syntax CI.
+
 ## Design & business docs
 
 - [docs/GDD.md](docs/GDD.md) — game design document and full feature roadmap (slice → shippable → expansion)

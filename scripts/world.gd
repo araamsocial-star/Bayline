@@ -4,7 +4,7 @@ extends Node3D
 ## and autosave.
 
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
-const SPAWN_POINT := Vector3(0, 0.3, 0)
+var spawn_point := Vector3(CityBuilder.road_center(floori(CityBuilder.GRID * 0.5)), 0.3, CityBuilder.road_center(floori(CityBuilder.GRID * 0.5)))
 
 var player: Player = null
 var city: CityBuilder = null
@@ -78,7 +78,7 @@ func _spawn_player() -> void:
 		player.global_position = Game.pending_spawn
 		Game.has_pending_spawn = false
 	else:
-		player.global_position = SPAWN_POINT
+		player.global_position = spawn_point
 
 
 func _spawn_actors() -> void:
@@ -86,24 +86,36 @@ func _spawn_actors() -> void:
 		var v := Vehicle.new()
 		v.name = "Car%d" % i
 		add_child(v)
-		v.global_position = city.road_point_far_from(SPAWN_POINT, 20.0, 200.0)
+		v.global_position = city.road_point_far_from(spawn_point, 20.0, 200.0)
 		vehicles.append(v)
 
+	var used_lanes: Array[Vector3] = []
 	for i in 12:
 		var t := TrafficCar.new()
 		t.name = "Traffic%d" % i
 		add_child(t)
-		var along := randf_range(CityBuilder.world_min() + 10.0, -CityBuilder.world_min() - 10.0)
-		var line := CityBuilder.road_center(randi_range(0, CityBuilder.GRID))
-		var axis := randi() % 2
-		var lane := 3.2 * (1.0 if randf() < 0.5 else -1.0)
-		var dir := 1.0 if randf() < 0.5 else -1.0
-		if axis == 0:
-			t.direction = Vector3(0, 0, -dir)
-			t.global_position = Vector3(line + lane, 0.2, along)
-		else:
-			t.direction = Vector3(-dir, 0, 0)
-			t.global_position = Vector3(along, 0.2, line + lane)
+		var pos := Vector3.ZERO
+		for _attempt in 10:
+			var along := randf_range(CityBuilder.world_min() + 10.0, -CityBuilder.world_min() - 10.0)
+			var line := CityBuilder.road_center(randi_range(0, CityBuilder.GRID))
+			var axis := randi() % 2
+			var lane := 3.2 * (1.0 if randf() < 0.5 else -1.0)
+			var dir := 1.0 if randf() < 0.5 else -1.0
+			if axis == 0:
+				t.direction = Vector3(0, 0, -dir)
+				pos = Vector3(line + lane, 0.2, along)
+			else:
+				t.direction = Vector3(-dir, 0, 0)
+				pos = Vector3(along, 0.2, line + lane)
+			var clear := true
+			for u in used_lanes:
+				if u.distance_to(pos) < 14.0:
+					clear = false
+					break
+			if clear:
+				break
+		used_lanes.append(pos)
+		t.global_position = pos
 
 	for i in 24:
 		var npc := NPC.new()
@@ -282,7 +294,7 @@ func _do_busted() -> void:
 	await get_tree().create_timer(3.0).timeout
 	if player.in_vehicle != null:
 		player.exit_vehicle()
-	player.global_position = SPAWN_POINT
+	player.global_position = spawn_point
 	player.velocity = Vector3.ZERO
 	for p in police_units:
 		p.queue_free()
