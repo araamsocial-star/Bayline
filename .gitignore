@@ -10,3 +10,7 @@ android/build/local.properties
 # OS
 .DS_Store
 Thumbs.db
+
+# Python agents
+.venv/
+__pycache__/
