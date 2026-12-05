@@ -270,5 +270,17 @@ func _run() -> void:
 	check(CarCatalog.CARS.size() == 6, "car catalog has 6 cars")
 	check(CarCatalog.by_id("gt").name == "Cheetah GT", "catalog lookup by id")
 
+	var briefcases_before := 0
+	for c in world.get_children():
+		if c is CashPickup and c.get("rare"):
+			briefcases_before += 1
+	world.call("_spawn_debug_briefcase")
+	await get_tree().process_frame
+	var briefcases_after := 0
+	for c in world.get_children():
+		if c is CashPickup and c.get("rare"):
+			briefcases_after += 1
+	check(briefcases_after == briefcases_before + 1, "debug key spawns a briefcase")
+
 	print("=== RESULT: %d/%d checks passed ===" % [checks - failures, checks])
 	get_tree().quit(1 if failures > 0 else 0)

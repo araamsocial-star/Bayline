@@ -293,6 +293,26 @@ func apply_quality() -> void:
 	get_viewport().scaling_3d_scale = scale
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if (event as InputEventKey).keycode == KEY_B:
+			_spawn_debug_briefcase()
+
+
+func _spawn_debug_briefcase() -> void:
+	if player == null:
+		return
+	var forward := Vector3.FORWARD
+	var model: Node3D = player.get("_model")
+	if model != null:
+		forward = -model.global_transform.basis.z
+	forward.y = 0.0
+	if forward.length() < 0.01:
+		forward = Vector3.FORWARD
+	spawn_cash(player.global_position + forward.normalized() * 2.5 + Vector3(0, 0.1, 0), 250, true)
+	toast("Briefcase spawned")
+
+
 func _process(delta: float) -> void:
 	_update_day_night(delta)
 	_update_wanted(delta)
