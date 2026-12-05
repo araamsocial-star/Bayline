@@ -67,4 +67,19 @@ func _run_checks() -> void:
 	var height := CharacterModels.measure(npc.get("_model")).size.y
 	_check(height > 1.0 and height < 2.2, "pedestrian normalized height %.2fm" % height)
 
-	print("RESULT: %d checks, %d failures" % [7, _fails])
+	var glb_path := "res://assets/models/tripo/briefcase.glb"
+	_check(ResourceLoader.exists(glb_path), "briefcase GLB imported")
+	if ResourceLoader.exists(glb_path):
+		var pickup := CashPickup.new()
+		pickup.amount = 200
+		pickup.rare = true
+		pickup.position = Vector3(0, 0, 0)
+		_world.add_child(pickup)
+		var mi: MeshInstance3D = pickup.get("_mesh")
+		var has_geo: bool = mi != null and mi.find_children("*", "MeshInstance3D", true, false).size() > 0
+		_check(has_geo, "rare pickup uses GLB briefcase model")
+		pickup.queue_free()
+	else:
+		_check(false, "rare pickup uses GLB briefcase model")
+
+	print("RESULT: %d checks, %d failures" % [9, _fails])

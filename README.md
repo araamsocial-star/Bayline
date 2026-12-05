@@ -16,6 +16,7 @@ Drive, hustle and outsmart the heat across Costa Verde — a neon-soaked port ci
 - **Wanted system (1–5 stars)** — heat rises from assaults/hit-and-runs; police AI units spawn, chase, ram and **bust** you (fine = 10% cash); escape by staying out of sight
 - **Living streets** — wandering/fleeing pedestrians, right-hand traffic with self-resolving jams, knockdowns, cash drops
 - **Courier hustle** — repeatable pickup→delivery timed missions (the revenue-prototype core loop)
+- **AI 3D assets** — rare gold briefcase is a generated GLB (HF InstantMesh pipeline, see ASSETS.md)
 - **Retention hooks** — delivery streaks with escalating cash multipliers (up to ×3), daily login bonuses that grow with consecutive days, rare gold briefcase drops from NPCs, close-call near-miss bonuses, animated money count-up + floating reward popups
 - **Day/night cycle**, SSAO + SSR + volumetric fog on desktop-high, quality settings (Low/Medium/High, dynamic resolution)
 - **Mobile-ready** — touch joystick + RUN/CAR/HIT buttons, mobile renderer, dynamic resolution

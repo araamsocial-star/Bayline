@@ -12,9 +12,20 @@ var _audio: AudioStreamPlayer3D
 var _collected := false
 var _time := 0.0
 
+const BRIEFCASE_MODEL := "res://assets/models/tripo/briefcase.glb"
+
 
 func _ready() -> void:
 	_mesh = MeshInstance3D.new()
+	if rare and ResourceLoader.exists(BRIEFCASE_MODEL):
+		_build_model_briefcase()
+	else:
+		_build_box_mesh()
+	_mesh.position = Vector3(0, 0.5, 0)
+	add_child(_mesh)
+
+
+func _build_box_mesh() -> void:
 	var box := BoxMesh.new()
 	var mat := StandardMaterial3D.new()
 	mat.emission_enabled = true
@@ -32,8 +43,47 @@ func _ready() -> void:
 		mat.emission_energy_multiplier = 1.2
 	box.material = mat
 	_mesh.mesh = box
-	_mesh.position = Vector3(0, 0.5, 0)
-	add_child(_mesh)
+
+
+func _build_model_briefcase() -> void:
+	var scene: PackedScene = load(BRIEFCASE_MODEL)
+	var inst: Node3D = scene.instantiate()
+	_mesh.add_child(inst)
+	var bounds := _compute_bounds(inst)
+	var longest: float = maxf(bounds.x, maxf(bounds.y, bounds.z))
+	var s: float = 0.9 / maxf(longest, 0.001)
+	inst.scale = Vector3.ONE * s
+	_mesh.rotation_degrees.y = 20.0
+	_set_emission_recursive(inst, Color(1.0, 0.7, 0.1), 1.1)
+
+
+func _compute_bounds(node: Node3D) -> Vector3:
+	var aabb := AABB()
+	var first := true
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (mi as MeshInstance3D).get_aabb()
+		if first:
+			aabb = b
+			first = false
+		else:
+			aabb = aabb.merge(b)
+	return aabb.size
+
+
+func _set_emission_recursive(node: Node, emission: Color, energy: float) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		var surf_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
+		for i in surf_count:
+			var m := mi.get_active_material(i)
+			if m is StandardMaterial3D:
+				var sm := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+				sm.emission_enabled = true
+				sm.emission = emission
+				sm.emission_energy_multiplier = energy
+				mi.set_surface_override_material(i, sm)
+	for child in node.get_children():
+		_set_emission_recursive(child, emission, energy)
 
 	_area = Area3D.new()
 	_area.collision_layer = 0

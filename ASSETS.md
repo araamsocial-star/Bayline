@@ -46,3 +46,20 @@ required, but credit is given anyway.
   rotation, with a matching BoxShape3D collider per building.
 - All audio under `assets/audio/` is generated procedurally (see `docs/`), no
   third-party sources.
+
+## AI-generated 3D assets (Hugging Face InstantMesh)
+
+- `assets/models/tripo/briefcase.glb` — golden briefcase used by the rare
+  cash pickup. Generated with the free HF pipeline: FLUX concept image
+  (`assets/models/concept/briefcase_concept.jpg`) -> TencentARC/InstantMesh
+  Space -> GLB with baked vertex colors (no textures/materials).
+- `scripts/cash_pickup.gd` loads the GLB when present and rescales it to a
+  ~0.9 m footprint; the BoxMesh variant remains the fallback and is still
+  used for the non-rare cash stack.
+- Reproduce more assets (taxi, palm cluster) with
+  `python3 automation/hf/generate_assets.py --name <asset>` after generating
+  the missing concept image (prompt is printed). The InstantMesh Space runs
+  on ZeroGPU: anonymous quota is small and shared; set `HF_TOKEN` env var
+  (https://huggingface.co/settings/tokens) for a larger free quota.
+- `automation/tripo/generate_assets.py` remains available as an
+  alternative pipeline (needs a Tripo3D API key with credits).
