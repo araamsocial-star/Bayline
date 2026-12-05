@@ -23,6 +23,15 @@ Drive, hustle and outsmart the heat across Costa Verde — a neon-soaked port ci
 - **Cheat code** — type `admin` on the main menu (or tap the MISSIONS header 5 times on touch) to unlock all missions
 - **Procedural audio** — engine, siren, punch, cash, menu/ambient music (all generated, royalty-free)
 
+## Marketing assets
+
+- `marketing/capsule.jpg` — store capsule banner (AI-generated key art)
+- `marketing/poster.jpg` — vertical poster
+- `marketing/trailer/bayline_trailer.mp4` — 12s 720p trailer (Ken Burns over AI-generated stills, in-game ambient theme)
+- `assets/menu/keyart.jpg` — main menu background
+
+All art generated with FLUX (Black Forest API); cars/city models remain CC0 (see ASSETS.md).
+
 ## Run it
 
 1. Install [Godot 4.3+](https://godotengine.org/download) (standard build).

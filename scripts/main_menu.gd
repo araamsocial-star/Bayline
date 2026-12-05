@@ -24,6 +24,17 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
+	var keyart_path := "res://assets/menu/keyart.jpg"
+	if ResourceLoader.exists(keyart_path):
+		var art := TextureRect.new()
+		art.texture = load(keyart_path)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		art.modulate = Color(0.6, 0.6, 0.66)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(art)
+
 	var skyline := ColorRect.new()
 	skyline.color = Color(0.07, 0.1, 0.18)
 	skyline.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
